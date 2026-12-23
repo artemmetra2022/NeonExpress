@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 28
+  productGUID: 6ed01f790dcf457581ef916c772e1b31
+  companyName: Neon Transit Studio
+  productName: Neon Express
+  applicationIdentifier:
+    Android: com.neontransit.neonexpress
+    Standalone: com.neontransit.neonexpress
+  overrideDefaultApplicationIdentifier: 1
+  bundleVersion: 0.3.4
+  AndroidBundleVersionCode: 8
+  AndroidMinSdkVersion: 24
+  AndroidTargetSdkVersion: 0
+  AndroidTargetArchitectures: 2
+  androidUseCustomKeystore: 0
+  androidCreateSymbols: 0
+  AndroidPreferredInstallLocation: 1
+  scriptingBackend:
+    Android: 1
+  defaultScreenOrientation: 0
+  defaultScreenWidth: 540
+  defaultScreenHeight: 960
+  allowedAutorotateToPortrait: 1
+  allowedAutorotateToPortraitUpsideDown: 0
+  allowedAutorotateToLandscapeLeft: 0
+  allowedAutorotateToLandscapeRight: 0
+  m_ActiveColorSpace: 0
+  activeInputHandler: 0
+  forceInternetPermission: 0

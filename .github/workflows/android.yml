@@ -1,0 +1,68 @@
+name: Neon Express · Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neon-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Make space on this disposable hosted runner
+        run: |
+          set -eu
+          # The GameCI container carries its own Android SDK, JDK, NDK and toolchains.
+          # Only delete preinstalled toolchains on this temporary GitHub VM, never repository files.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h .
+
+      - name: Build ARM64 test APK
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00 # v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.3.29f1
+          customImage: unityci/editor:ubuntu-6000.3.29f1-android-4.0.0
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildName: NeonExpress
+          buildsPath: build
+          versioning: None
+
+      - name: Check APK structure and CPU ABI
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib,zipfile
+          apks=list(pathlib.Path("build/Android").rglob("*.apk"))
+          if len(apks)!=1: raise SystemExit(f"Expected one APK, found {len(apks)}")
+          a=apks[0]
+          with zipfile.ZipFile(a) as z:
+              names=set(z.namelist())
+              if z.testzip() is not None: raise SystemExit("Corrupt APK")
+              if "AndroidManifest.xml" not in names or "lib/arm64-v8a/libil2cpp.so" not in names:
+                  raise SystemExit("Missing manifest or ARM64 IL2CPP player")
+              abis={n.split("/")[1] for n in names if n.startswith("lib/") and n.endswith(".so")}
+              if abis!={"arm64-v8a"}: raise SystemExit(f"Unexpected ABIs: {abis}")
+          print(f"{a}: ARM64, manifest, CRC OK")
+          PY
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: NeonExpress-Android-ARM64
+          path: build/Android/**/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

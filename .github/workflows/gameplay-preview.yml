@@ -1,0 +1,73 @@
+name: Neon Express · screenshots from Unity
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nx-real-frame-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Prepare disposable Linux runner for software OpenGL
+        run: |
+          set -eu
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y xvfb xauth libgl1-mesa-dri
+      - name: Build same scene for a real graphics device
+        uses: game-ci/unity-builder@4423ee75828dff56037d1d1cfdac6b68e3a6ba00
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.3.29f1
+          customImage: unityci/editor:ubuntu-6000.3.29f1-base-4.0.0
+          targetPlatform: StandaloneLinux64
+          buildName: NeonExpress
+          buildsPath: build
+          versioning: None
+      - name: Run real player and capture its framebuffer
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -eu
+          game="$(find build/StandaloneLinux64 -maxdepth 2 -type f -name NeonExpress.x86_64 -print -quit)"
+          if [ -z "$game" ]; then game="$(find build/StandaloneLinux64 -maxdepth 2 -type f -name NeonExpress -print -quit)"; fi
+          test -n "$game"
+          chmod +x "$game"
+          mkdir -p proof
+          timeout 900s xvfb-run -a -s '-screen 0 960x1440x24' "$game" -force-glcore -screen-width 768 -screen-height 1280 -screen-fullscreen 0 -logFile "$PWD/proof/player.log" --nx-proof
+          for name in 00-solar-aurora 00-solar-helios 00-night-courier 00-run-aurora 00-run-helios 01-ready 02-first-barrier 03-pause 03-balanced-pause 04-result 05-dash-block 06-solar-marina 07-solar-greenhouses 08-solar-viaduct 09-night-station 10-night-plaza 11-night-port; do test -s "proof/$name.png"; done
+          test -s proof/capture-manifest.tsv
+          grep -F 'Real elapsed-frame sampling, pause reset, Balanced/Ultra and resumed cohort verified' proof/player.log
+          test "$(grep -cF 'Crossed safe fork and real branch obstacle' proof/player.log)" -eq 2
+          awk -F '\t' '$1=="03-balanced-pause.png" && $9=="Balanced"{found=1} END{exit !found}' proof/capture-manifest.tsv
+          python3 Tests/validate_stage3.py --proof-dir proof
+      - name: Upload real gameplay frames
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: NeonExpress-Unity-Screenshots
+          path: |
+            proof/*.png
+            proof/capture-manifest.tsv
+            proof/player.log
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep player log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: NeonExpress-Unity-Player-Log
+          path: proof/player.log
+          if-no-files-found: ignore
+          retention-days: 3
