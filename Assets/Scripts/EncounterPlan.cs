@@ -1,5 +1,5 @@
 namespace NeonExpress {
-    public enum HazardKind { None, Barrier, Beam, Block }
+    public enum HazardKind { None, Barrier, Beam, Block, Lava }
     public enum RouteKind { Training, Safe, Risk }
     public struct ChargeSpec {
         public int Row, Slot, Lane; public float Z;

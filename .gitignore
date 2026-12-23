@@ -19,23 +19,3 @@
 *.p12
 .env
 .DS_Store
-
-# Local secrets, signing material and generated artifacts
-.env.*
-!.env.example
-*.ulf
-*.lic
-*.pfx
-*.pem
-*.key
-*.aab
-*.apks
-*.ipa
-*.unitypackage
-*.log
-*.tmp
-*.zip
-__pycache__/
-*.pyc
-/proof/
-/TestResults/

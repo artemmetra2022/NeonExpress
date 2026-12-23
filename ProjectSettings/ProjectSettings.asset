@@ -11,8 +11,9 @@ PlayerSettings:
     Android: com.neontransit.neonexpress
     Standalone: com.neontransit.neonexpress
   overrideDefaultApplicationIdentifier: 1
-  bundleVersion: 0.3.4
-  AndroidBundleVersionCode: 8
+  bundleVersion: 0.4.3
+  AndroidBundleVersionCode: 13
+  androidUseSwappy: 1
   AndroidMinSdkVersion: 24
   AndroidTargetSdkVersion: 0
   AndroidTargetArchitectures: 2

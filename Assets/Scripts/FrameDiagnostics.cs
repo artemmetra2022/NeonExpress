@@ -11,18 +11,22 @@ namespace NeonExpress {
         public int Width{get;private set;}
         public int Height{get;private set;}
         public bool Ultra{get;private set;}
+        public int TargetFps{get;private set;}
+        public double PanelHz{get;private set;}
+        public void SetPanelHz(double hz){PanelHz=NormalizePanelHz(hz);}
+        public static double NormalizePanelHz(double hz)=>hz>0&&!double.IsInfinity(hz)&&!double.IsNaN(hz)?hz:0;
         public bool HasReading{get;private set;}
         public double Fps{get;private set;}
         public double P95Milliseconds{get;private set;}
         public int Revision{get;private set;}
         void Clear(){
-            start=count=0;total=refresh=0;last=double.NaN;HasReading=false;Fps=P95Milliseconds=0;Revision++;
+            start=count=0;total=refresh=0;last=double.NaN;PanelHz=0;HasReading=false;Fps=P95Milliseconds=0;Revision++;
         }
-        public void Observe(bool running,double realtime,int width,int height,bool ultra){
+        public void Observe(bool running,double realtime,int width,int height,bool ultra,int target=60){
             if(!running||width<=0||height<=0||double.IsNaN(realtime)||double.IsInfinity(realtime)){
                 if(!double.IsNaN(last)||count!=0)Clear();return;
             }
-            if(Width!=width||Height!=height||Ultra!=ultra){Clear();Width=width;Height=height;Ultra=ultra;}
+            if(Width!=width||Height!=height||Ultra!=ultra||TargetFps!=target){Clear();Width=width;Height=height;Ultra=ultra;TargetFps=target;}
             if(double.IsNaN(last)){last=realtime;return;}
             double dt=realtime-last;
             if(dt<=0){Clear();last=realtime;return;}

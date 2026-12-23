@@ -22,6 +22,9 @@ namespace NeonExpress {
             float y=VerticalSpeed*dt-.5f*gravity*dt*dt;VerticalSpeed-=gravity*dt;
             return new Step{X=RunnerLogic.ApproachLane(x,Lane*width,dt,laneResponse)-x,Y=y,Z=speed*dt};
         }
+        // A fatal analytic sweep can precede the end of one CharacterController displacement.
+        // Called only during the crash transition, never during an active run or successful pass.
+        public void ClampFatalTravel(double contactDistance){Distance=Math.Max(0,Math.Min(Distance,contactDistance));}
         public void Contact(bool below,bool above,float forwardTravel){
             Grounded=below;
             if(below&&VerticalSpeed<0)VerticalSpeed=-1.5f;

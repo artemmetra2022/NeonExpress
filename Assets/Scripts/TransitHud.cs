@@ -146,15 +146,12 @@ namespace NeonExpress {
             }
         }
 
-        static readonly string[] CoastStops={"I  /  ЯХТЕННАЯ ГАВАНЬ","II  /  ОРАНЖЕРЕИ","III  /  БЕЛЫЙ ВИАДУК"};
-        static readonly string[] NightStops={"I  /  НОЧНОЙ ВОКЗАЛ","II  /  ПЛОЩАДЬ","III  /  НОЧНОЙ ПОРТ"};
-        static string DistrictLabel(float z,bool sun){return (sun?CoastStops:NightStops)[RouteRibbon.Section(z)/4];}
         void Running(RunSession session){
             Stats(session);const float m=14;
             Rect pauseRect=layout.PauseButton;
             float meterW=layout.MetrePanelWidth;
             Fill(m,m,meterW,78,panel);Fill(m,m,3,78,ice);
-            Text(m+13,m+3,meterW-19,23,DistrictLabel(runner.transform.position.z,PresentationSelection.Sun),meterW<165?9:11,ice,FontStyle.Bold);
+            Text(m+13,m+3,meterW-19,23,RouteCatalog.Stop(PresentationSelection.Theme,runner.transform.position.z),meterW<165?9:11,ice,FontStyle.Bold);
             Text(m+13,m+26,meterW-19,45,Meters(runner.Distance),meterW<165?23:28,paper,FontStyle.Bold);
             Approach(m,m+85);
             pauseStyle.fontSize=Mathf.RoundToInt(13*u);
@@ -166,20 +163,18 @@ namespace NeonExpress {
             Text(laneX,laneY-2,laneW,16,"ПОЛОСА",10,muted,FontStyle.Bold,TextAnchor.MiddleCenter);
             LaneMarker(laneX,laneY+14,laneW,24,runner.Lane,ice);
             string state=runner.IsSliding?"ПОДКАТ":!runner.IsGrounded?"ПРЫЖОК":"АВТОБЕГ";
-            Fill(m,h-47,120,31,panel);
-            Fill(m,h-47,3,31,runner.IsGrounded?ice:rust);
-            Text(m+9,h-47,110,31,state,12,paper,FontStyle.Bold);
-            Text(m+128,h-33,w-2*m-128,22,"РЕКОРД СЕССИИ  "+bestText,10,ice,FontStyle.Bold,TextAnchor.MiddleRight);
+            GadgetBadge(session,state);
+            Text(m+156,h-33,w-2*m-156,22,"РЕКОРД СЕССИИ  "+bestText,10,ice,FontStyle.Bold,TextAnchor.MiddleRight);
             RunExtras(session);
             if(pause&&MouseAllowed())session.PauseRun();
         }
 
         PresentationSelection selection;
-        bool help; int lastScore=-1,lastBest=-1,lastCombo=-1;
+        bool help,fpsSettings,routeSheet,gadgetSheet; double settingsPanelHz,nextSettingsHzRead; int lastScore=-1,lastBest=-1,lastCombo=-1;
         string scoreText="",bestText="",comboText="";
         readonly Color gold=new Color(1f,.79f,.42f);
         static TransitHud activeHud;
-        public static bool GuideOpen=>activeHud && activeHud.help;
+        public static bool GuideOpen=>activeHud && (activeHud.help||activeHud.routeSheet||activeHud.gadgetSheet||PresentationSelection.Preparing);
         static int AtButton(Vector2 finger){
             if(!activeHud)return 0;
             Rect safe=Screen.safeArea;
@@ -213,10 +208,19 @@ namespace NeonExpress {
             if(!FrameDiagnostics.CanSample(DiagnosticsEnabled,hasFocus,appPaused,ignoreFocus)){StopSampling();return;}
             var session=RunSession.Current;
             if(!session||!session.Live){StopSampling();return;}
-            frames.Observe(true,Time.realtimeSinceStartupAsDouble,Screen.width,Screen.height,VisualProfile.Ultra);
+            int revision=frames.Revision;
+            frames.Observe(true,Time.realtimeSinceStartupAsDouble,Screen.width,Screen.height,VisualProfile.Ultra,FrameRatePolicy.Target);
+            // Query the display mode only when the sample cohort updates (~0.5 s).
+            if(revision!=frames.Revision)frames.SetPanelHz(FrameRatePolicy.ReadPanelHz());
         }
         void Update(){
-            if(help&&Input.GetKeyDown(KeyCode.Escape))help=false;
+            if(fpsSettings&&help){
+                double now=Time.realtimeSinceStartupAsDouble;
+                if(now>=nextSettingsHzRead){settingsPanelHz=FrameRatePolicy.ReadPanelHz();nextSettingsHzRead=now+.65;}
+            }
+            if(PresentationSelection.Preparing)return;
+            if((routeSheet||gadgetSheet)&&Input.GetKeyDown(KeyCode.Escape)){routeSheet=false;gadgetSheet=false;}
+            else if(help&&Input.GetKeyDown(KeyCode.Escape)){if(fpsSettings)fpsSettings=false;else help=false;}
             var session=RunSession.Current;if(!session||!session.Live)return;
             // Direct finger-ID input lets a second thumb activate dash while the first one swipes.
             for(int i=0;i<Input.touchCount;i++){
@@ -235,10 +239,80 @@ namespace NeonExpress {
         void Pick(float x,float y,float width,float height,string s,bool active,bool isHero,int value){
             bool click=Button(x,y,width,height,s,active);
             if(active)Fill(x+4,y+height-4,width-8,3,gold);
-            if(click && !active){if(isHero)selection.Select(PresentationSelection.Sun,value);else selection.Select(value==1,PresentationSelection.Hero);}
+            if(click && !active){if(isHero)selection.Select(PresentationSelection.Theme,value);else selection.Select(RouteCatalog.FromIndex(value),PresentationSelection.Hero);}
         }
         void Pick(Rect r,string s,bool active,bool isHero,int value)=>Pick(r.x,r.y,r.width,r.height,s,active,isHero,value);
+        static string Hertz(double hz)=>hz>0?hz.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture)+" Гц":"—";
+        void FpsSettings(){
+            Rect card=layout.FpsSettingsPanel,info=layout.FpsSettingsInfo;
+            Fill(card.x,card.y,card.width,card.height,panel);Fill(card.x,card.y,card.width,3,gold);
+            // Five short adaptive lines; never occupy a button rectangle.
+            string[] lines={"ГРАФИКА И ЧАСТОТА","Экран: "+Hertz(settingsPanelHz),"30 → 60 → 120 FPS · цель, не замер","Замер FPS / p95 идёт в забеге.",RealtimeShadowRig.Active?"Тени: мягкие, от геометрии":!RealtimeShadowRig.Wanted?"Реальные тени отключены":!VisualProfile.Ultra?"Для реальных теней выбери Ультра":"Тени: контактные (резервный режим)"};
+            float row=Mathf.Min(24,info.height/lines.Length);
+            for(int i=0;i<lines.Length;i++)Text(info.x,info.y+i*row,info.width,row,lines[i],i==0?15:(row<17?10:12),i==0?gold:i==1?ice:paper,i==0?FontStyle.Bold:FontStyle.Normal);
+            if(Button(layout.FpsSettingsRow(0),"Цель: "+FrameRatePolicy.Target+" FPS  ›",true)){
+                FrameRatePolicy.Set(FrameRatePolicy.Next(FrameRatePolicy.Target));StopSampling();settingsPanelHz=FrameRatePolicy.ReadPanelHz();nextSettingsHzRead=Time.realtimeSinceStartupAsDouble+.65;
+            }
+            if(Button(layout.FpsLightsButton(false),DiagnosticsEnabled?"Замер FPS: ВКЛ":"Замер FPS: ВЫКЛ",false)){
+                SetDiagnostics(!DiagnosticsEnabled);StopSampling();
+            }
+            if(Button(layout.FpsLightsButton(true),RealtimeShadowRig.Wanted?"Тени: ВКЛ":"Тени: ВЫКЛ",false)){
+                RealtimeShadowRig.SetWanted(!RealtimeShadowRig.Wanted);StopSampling();
+            }
+            if(Button(layout.FpsSettingsRow(2),"НАЗАД",false))fpsSettings=false;
+        }
+        static readonly string[] GadgetNames={"Без гаджета","Магнит","Щит","Реактивные кроссовки"};
+        static readonly string[] GadgetShort={"Нет","Магнит","Щит","Кроссовки"};
+        static readonly string[] GadgetNotes={"Классический забег. Уклоняйся и копи энергию.","4 с притягивает заряды, 8 с перезаряжается.","Спасает от одного столкновения за забег.","Прыжки на 25% выше. Скорость не меняется."};
+        const string GadgetPref="nx.runner.gadget.v4";
+        static int Slot(GadgetKind kind)=>Mathf.Clamp((int)kind,0,3);
+        void SetLoadout(RunSession s,int i){
+            var kind=(GadgetKind)((i+4)%4);if(s.TrySelectGadget(kind)){PlayerPrefs.SetInt(GadgetPref,(int)kind);PlayerPrefs.Save();}
+        }
+        void SelectionSheet(RunSession s){
+            var card=layout.FpsSettingsPanel;var info=layout.FpsSettingsInfo;
+            bool route=routeSheet;int i=route?(int)PresentationSelection.Theme:Slot(s.Gadget);
+            Color ac=route?ice:gold;
+            Fill(card.x,card.y,card.width,card.height,panel);Fill(card.x,card.y,card.width,3,ac);
+            float rh=Mathf.Min(28,info.height/4);
+            Text(info.x,info.y,info.width,rh,route?"АТЛАС МАРШРУТОВ":"СНАРЯЖЕНИЕ",13,ac,FontStyle.Bold);
+            Text(info.x,info.y+rh,info.width,rh,(i+1)+" / 4    "+(route?PresentationSelection.MapName:GadgetNames[i]),rh<17?12:18,paper,FontStyle.Bold);
+            Text(info.x,info.y+rh*2,info.width,rh,route?RouteCatalog.Description(PresentationSelection.Theme):GadgetNotes[i],rh<16?10:12,muted);
+            if(!route)Text(info.x,info.y+rh*3,info.width,rh,"Кнопка «Рывок» или Shift: с любым гаджетом.",11,ice);
+            int next=i;
+            if(Button(layout.FpsSettingsRow(0),route?"‹   Предыдущая карта":"‹   Предыдущий гаджет",false))next=(i+3)%4;
+            if(Button(layout.FpsSettingsRow(1),route?"Следующая карта   ›":"Следующий гаджет   ›",false))next=(i+1)%4;
+            if(next!=i){if(route)selection.ChooseMap(RouteCatalog.FromIndex(next));else SetLoadout(s,next);}
+            if(Button(layout.FpsSettingsRow(2),"ГОТОВО   ✓",true)){routeSheet=false;gadgetSheet=false;}
+        }
+        void PreparationSheet(){
+            Rect card=layout.FpsSettingsPanel,info=layout.FpsSettingsInfo;
+            Fill(card.x,card.y,card.width,card.height,panel);Fill(card.x,card.y,card.width,3,ice);
+            float row=Mathf.Min(28,info.height/4);
+            Text(info.x,info.y,info.width,row,"ПОДГОТОВКА МАРШРУТА",15,ice,FontStyle.Bold);
+            Text(info.x,info.y+row,info.width,row,RouteCatalog.Name(selection.PendingMap),18,paper,FontStyle.Bold);
+            Text(info.x,info.y+row*2,info.width,row,selection.Prepared+" / "+selection.PreparationTotal,14,paper,FontStyle.Bold);
+            Rect bar=layout.FpsSettingsRow(0);
+            Fill(bar.x,bar.y+bar.height*.40f,bar.width,9,line);
+            Fill(bar.x,bar.y+bar.height*.40f,bar.width*Mathf.Clamp01(selection.Prepared/(float)Mathf.Max(1,selection.PreparationTotal)),9,ice);
+            Rect hint=layout.FpsSettingsRow(1);
+            Text(hint.x,hint.y,hint.width,hint.height,"Текущий маршрут пока остаётся.",12,muted,FontStyle.Normal,TextAnchor.MiddleCenter);
+            Rect end=layout.FpsSettingsRow(2);
+            Text(end.x,end.y,end.width,end.height,"Подождите немного…",14,paper,FontStyle.Bold,TextAnchor.MiddleCenter);
+        }
+        void GadgetBadge(RunSession s,string motion){
+            int slot=Slot(s.Gadget);string status=motion;Color ac=runner.IsGrounded?ice:rust;
+            if(slot!=0){
+                ac=slot==1?ice:slot==2?gold:rust;
+                status=slot==1?(s.GadgetActive?"Магнит: притяжение":"Магнит: зарядка"):slot==2?(s.GadgetActive?"Щит: готов":"Щит: израсходован"):(s.GadgetActive?"Кроссовки: взлёт":"Кроссовки: готовы");
+            }
+            Fill(14,h-47,150,31,panel);Fill(14,h-47,3,31,ac);Text(23,h-47,138,29,status,12,paper,FontStyle.Bold);
+            if(slot!=0){Fill(21,h-20,133,2,line);Fill(21,h-20,133*Mathf.Clamp01(s.Gadget01),2,ac);}
+        }
         void Ready(RunSession session){
+            if(PresentationSelection.Preparing){PreparationSheet();return;}
+            if(routeSheet||gadgetSheet){SelectionSheet(session);return;}
+            if(help&&fpsSettings){FpsSettings();return;}
             if(help){
                 Rect card=layout.HelpPanel;float cw=card.width,x=card.x,y=card.y;
                 float content=layout.HelpDiagnostics.y-y-8;
@@ -259,19 +333,20 @@ namespace NeonExpress {
                     for(int i=0;i<lines.Length;i++)
                         Text(x+12,y+34+i*row,cw-24,row,lines[i],12,i==5?ice:paper);
                 }
-                if(Button(layout.HelpDiagnostics,DiagnosticsEnabled?"FPS / p95: ВКЛ":"FPS / p95: ВЫКЛ",false))SetDiagnostics(!DiagnosticsEnabled);
+                if(Button(layout.HelpDiagnostics,"Графика / FPS   ›",false)){fpsSettings=true;settingsPanelHz=FrameRatePolicy.ReadPanelHz();nextSettingsHzRead=Time.realtimeSinceStartupAsDouble+.65;}
                 if(Button(layout.HelpClose,"К ВЫБОРУ",true))help=false;
                 return;
             }
             if(layout.CompactDepot){
-                Text(6,0,w-12,24,"НЕОНОВЫЙ ЭКСПРЕСС",14,gold,FontStyle.Bold,TextAnchor.MiddleCenter);
+                Text(6,0,w-12,24,PresentationSelection.MapName,14,gold,FontStyle.Bold,TextAnchor.MiddleCenter);
                 if(CompactButton(layout.CompactHeaderQuality,VisualProfile.Ultra?"Ультра • 4×":"Баланс • 2×",false))VisualProfile.Toggle();
-                if(CompactButton(layout.CompactHeaderHelp,"Управление ?",false))help=true;
+                if(CompactButton(layout.CompactHeaderHelp,"Помощь / FPS ?",false))help=true;
                 Rect map=layout.CompactDepotChoice(0),hero=layout.CompactDepotChoice(1),start=layout.CompactDepotChoice(2);
-                if(CompactButton(map,"МАРШРУТ  •  "+PresentationSelection.MapName+"   ›",false))
-                    selection.Select(!PresentationSelection.Sun,PresentationSelection.Hero);
+                float half=(map.width-6)*.5f;
+                if(CompactButton(new Rect(map.x,map.y,half,map.height),"Карты   ›",false))routeSheet=true;
+                if(CompactButton(new Rect(map.x+half+6,map.y,half,map.height),"Гаджет: "+GadgetShort[Slot(session.Gadget)],false))gadgetSheet=true;
                 if(CompactButton(hero,"КУРЬЕР  •  "+PresentationSelection.HeroName+"   ›",false))
-                    selection.Select(PresentationSelection.Sun,(PresentationSelection.Hero+1)%PresentationSelection.Names.Length);
+                    selection.Select(PresentationSelection.Theme,(PresentationSelection.Hero+1)%PresentationSelection.Names.Length);
                 if(CompactButton(start,"НАЧАТЬ ЗАБЕГ  →",true))session.BeginRun();
                 return;
             }
@@ -280,27 +355,33 @@ namespace NeonExpress {
             float helpW=layout.NormalHelpWidth,setupW=layout.NormalSetupWidth;
             bool stacked=layout.HeaderStacked;float capH=header.height;
             Fill(left,margin,cw2,capH,panel);Fill(left,margin,3,capH,gold);
-            Text(left+12,margin+4,stacked?cw2-24:cw2-helpW-setupW-24,19,"NX   /   КОЛЛЕКЦИЯ 04",10,gold,FontStyle.Bold);
+            Text(left+12,margin+4,stacked?cw2-24:cw2-helpW-setupW-24,19,"NX   /   ЭКСПЕДИЦИИ 04",10,gold,FontStyle.Bold);
             Text(left+12,margin+21,stacked?cw2-24:cw2-helpW-setupW-24,stacked?26:38,"Неоновый экспресс",18,paper,FontStyle.Bold);
             if(Button(layout.NormalHeaderQuality,VisualProfile.Ultra?"Ультра":"Баланс",false))VisualProfile.Toggle();
             if(Button(layout.NormalHeaderHelp,"?",false))help=true;
             // Small degree of opacity above and below; the centre remains fully transparent for the live preview.
             Rect menu=layout.NormalMenu;float bh=layout.ButtonHeight,total=menu.height;
             float yy=menu.y;Fill(left,yy,cw2,total,panel);Fill(left,yy,cw2,2,gold);
-            Text(left+10,yy+7,cw2-20,21,"01   МАРШРУТ",11,gold,FontStyle.Bold);
-            Pick(layout.NormalMap(0),"Ночной",!PresentationSelection.Sun,false,0);
-            Pick(layout.NormalMap(1),"Солнечный",PresentationSelection.Sun,false,1);
+            Text(left+10,yy+7,cw2-20,21,"01   МАРШРУТ И СНАРЯЖЕНИЕ",11,gold,FontStyle.Bold);
+            if(Button(layout.NormalMap(0),"Карта   ›",false))routeSheet=true;
+            if(Button(layout.NormalMap(1),"Гаджет: "+GadgetShort[Slot(session.Gadget)],false))gadgetSheet=true;
             float y2=yy+bh+39;
             Text(left+10,y2,cw2-20,21,"02   КУРЬЕР",11,gold,FontStyle.Bold);
-            for(int i=0;i<3;i++)Pick(layout.NormalHero(i),PresentationSelection.Names[i],PresentationSelection.Hero==i,true,i);
+            // Three generously sized targets, independent of the number of available characters.
+            Rect prevHero=layout.NormalHero(0),chosenHero=layout.NormalHero(1),nextHero=layout.NormalHero(2);
+            if(Button(prevHero,"‹  Назад",false))selection.Select(PresentationSelection.Theme,(PresentationSelection.Hero+PresentationSelection.Names.Length-1)%PresentationSelection.Names.Length);
+            Fill(chosenHero.x,chosenHero.y,chosenHero.width,chosenHero.height,dark);
+            Text(chosenHero.x+1,chosenHero.y,chosenHero.width-2,chosenHero.height,PresentationSelection.HeroName,15,paper,FontStyle.Bold,TextAnchor.MiddleCenter);
+            if(Button(nextHero,"Далее  ›",false))selection.Select(PresentationSelection.Theme,(PresentationSelection.Hero+1)%PresentationSelection.Names.Length);
             float y3=y2+bh+37;
             Text(left+12,y3,cw2-24,20,PresentationSelection.MapName+"   /   "+PresentationSelection.HeroName,12,muted);
             if(Button(layout.NormalStart,"НАЧАТЬ ЗАБЕГ  →",true))session.BeginRun();
         }
-        int diagRevision=-1;string diagFrame="",diagSurface="";
+        int diagRevision=-1;string diagFrame="",diagSurface="",diagTarget="";
         void RunExtras(RunSession session){
             float m=14;
-            Fill(m,166,156,62,panel);
+            Rect diag=layout.RunningDiagnostics;
+            Fill(diag.x,diag.y,diag.width,DiagnosticsEnabled?diag.height:62,panel);
             if(DiagnosticsEnabled){
                 if(diagRevision!=frames.Revision){
                     diagRevision=frames.Revision;
@@ -308,11 +389,13 @@ namespace NeonExpress {
                     diagFrame=frames.HasReading
                         ?"FPS "+frames.Fps.ToString("0.#",culture)+" | p95 "+frames.P95Milliseconds.ToString("0.#",culture)+" ms"
                         :"FPS / p95: замер...";
+                    diagTarget="Цель "+FrameRatePolicy.Target+" / Экран "+Hertz(frames.PanelHz);
                     diagSurface=frames.Width+"×"+frames.Height+"  "+(frames.Ultra?"Ультра":"Баланс")+(frames.HasReading&&frames.SampleCount<8?"  n="+frames.SampleCount:"");
                 }
-                Text(m+8,168,140,19,"Очки "+scoreText+"  /  "+comboText,12,paper,FontStyle.Bold);
-                Text(m+8,188,140,18,diagFrame,10,ice,FontStyle.Bold);
-                Text(m+8,207,140,18,diagSurface,11,muted);
+                Text(m+8,167,140,17,"Очки "+scoreText+"  /  "+comboText,12,paper,FontStyle.Bold);
+                Text(m+8,183,140,16,diagFrame,10,ice,FontStyle.Bold);
+                Text(m+8,199,140,16,diagTarget,10,paper);
+                Text(m+8,215,140,17,diagSurface,10,muted);
             }else{
                 Text(m+8,169,140,21,"ОЧКИ  "+scoreText,15,paper,FontStyle.Bold);
                 Text(m+8,193,142,24,"КОМБО  "+comboText,12,gold,FontStyle.Bold);
@@ -366,7 +449,7 @@ namespace NeonExpress {
                 Text(cp_x+12,cp_y+52,cp_cw-24,44,Meters(session.EndDistance),29,ice,FontStyle.Bold);
                 Text(cp_x+12,cp_y+101,cp_cw-24,24,"Очки: "+scoreText,16,paper,FontStyle.Bold);
                 Text(cp_x+12,cp_y+126,cp_cw-24,24,"Рекорд сессии: "+bestText,15,paper,FontStyle.Bold);
-                string cause=session.HitKind==HazardKind.Barrier?"БАРЬЕР  •  Прыгай":session.HitKind==HazardKind.Beam?"БАЛКА  •  Подкат":"ПРЕГРАДА  •  Смена полосы";
+                string cause=session.HitKind==HazardKind.Lava?"ЛАВА  •  Прыжок / смена полосы":session.HitKind==HazardKind.Barrier?"БАРЬЕР  •  Прыгай":session.HitKind==HazardKind.Beam?"БАЛКА  •  Подкат":"ПРЕГРАДА  •  Смена полосы";
                 Text(cp_x+12,cp_y+165,cp_cw-24,35,cause,14,rust,FontStyle.Bold);
                 Text(cp_x+12,cp_y+204,cp_cw-24,27,"Ещё одна попытка. Ты сможешь.",12,ice);
                 if(Button(cp_x+8,cp_y+244,cp_cw-16,cp_bh,"ЕЩЁ РАЗ  →",true))session.RestartRun();
@@ -385,6 +468,8 @@ namespace NeonExpress {
                     Instruction(x+12,y+190,cw-24,0,"СТОЛКНОВЕНИЕ: БАРЬЕР","Прыгни перед препятствием.");break;
                 case HazardKind.Beam:
                     Instruction(x+12,y+190,cw-24,1,"СТОЛКНОВЕНИЕ: БАЛКА","Сделай подкат под балкой.");break;
+                case HazardKind.Lava:
+                    Instruction(x+12,y+190,cw-24,0,"ПОПАДАНИЕ В ЛАВУ","Озеро можно перепрыгнуть или обойти.");break;
                 case HazardKind.Block:
                     Instruction(x+12,y+190,cw-24,2,"СТОЛКНОВЕНИЕ: ПРЕГРАДА","Заранее уйди на соседнюю полосу.");break;
                 default:
@@ -405,7 +490,7 @@ namespace NeonExpress {
             if(safe.width<2||safe.height<2)safe=new Rect(0,0,Screen.width,Screen.height);
             layout=HudLayout.Create(safe,Screen.dpi);u=layout.Scale;w=layout.Width;h=layout.Height;buttonHeight=layout.ButtonHeight;
             RunPhase phase=session.Phase; // snapshot so control tree is stable for the current event
-            if(phase==RunPhase.Paused||phase==RunPhase.Crashed||phase==RunPhase.Ready&&help)ScreenFill(new Rect(0,0,Screen.width,Screen.height),shade);
+            if(phase==RunPhase.Paused||phase==RunPhase.Crashed||phase==RunPhase.Ready&&(help||routeSheet||gadgetSheet||PresentationSelection.Preparing))ScreenFill(new Rect(0,0,Screen.width,Screen.height),shade);
             GUI.BeginGroup(new Rect(safe.x,Screen.height-safe.yMax,safe.width,safe.height));
             try{
                 switch(phase){

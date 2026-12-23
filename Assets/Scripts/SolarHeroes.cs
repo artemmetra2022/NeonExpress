@@ -128,7 +128,7 @@ namespace NeonExpress {
                         renderer=obj.AddComponent<MeshRenderer>();
                     }
                     renderer.sharedMaterial=material;
-                    renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                    renderer.shadowCastingMode=ShadowCastingMode.On;renderer.receiveShadows=true;
                     parts[b]=obj;
                 }
                 pose.SolarInstances[index-1]=parts;

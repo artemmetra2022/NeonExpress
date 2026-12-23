@@ -97,6 +97,30 @@ namespace NeonExpress {
         public Rect HelpClose {
             get {var r=HelpPanel;return new Rect(r.x+12,r.yMax-ButtonHeight-8,r.width-24,ButtonHeight);}
         }
+        // A separate FPS settings sheet retains the original guide and its touch sizes.
+        public Rect FpsSettingsPanel {
+            get {
+                float cw=Mathf.Max(CenterWidth,2*Target+18),hh=Mathf.Min(156+3*ButtonHeight+24,Height-12);
+                return new Rect((Width-cw)*.5f,(Height-hh)*.5f,cw,hh);
+            }
+        }
+        public Rect FpsSettingsRow(int index){
+            var r=FpsSettingsPanel;
+            return new Rect(r.x+12,r.yMax-8-(3-index)*ButtonHeight-(2-index)*8,r.width-24,ButtonHeight);
+        }
+        public Rect FpsLightsButton(bool right){
+            var r=FpsSettingsRow(1);float gap=8;
+            if((r.width-gap)*.5f<Target){
+                // Wide hit rectangles for dense compact screens; the safe-area cap
+                // leaves 6 units at either side of the panel and between buttons.
+                var panel=FpsSettingsPanel;r.x=panel.x+6;r.width=panel.width-12;gap=6;
+            }
+            float w=(r.width-gap)*.5f;return new Rect(r.x+(right?w+gap:0),r.y,w,r.height);
+        }
+        public Rect FpsSettingsInfo {
+            get {var r=FpsSettingsPanel;return new Rect(r.x+12,r.y+8,r.width-24,Mathf.Max(0,FpsSettingsRow(0).y-r.y-16));}
+        }
+        public Rect RunningDiagnostics=>new Rect(14,166,156,70);
         public int RunningButtonAt(Vector2 screenBottomLeft){
             Vector2 p=LocalPoint(screenBottomLeft);
             if(PauseButton.Contains(p))return 1;

@@ -101,12 +101,12 @@ namespace NeonExpress {
    for(int i=0;i<2;i++){
     var o=new GameObject("Silverline night skytram");o.SetActive(false);trains[i]=o.transform;
     o.AddComponent<MeshFilter>().sharedMesh=shared;var rend=o.AddComponent<MeshRenderer>();rend.sharedMaterial=mr.sharedMaterial;
-    rend.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;rend.receiveShadows=false;
+    rend.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;rend.receiveShadows=true;
    }
   }
   void LateUpdate(){
    if(!runner)return;
-   bool night=!PresentationSelection.Sun;
+   bool night=PresentationSelection.Theme==RouteTheme.Night;
    if(!night){if(shown){foreach(var t in trains)if(t)t.gameObject.SetActive(false);shown=false;}return;}
    Ensure();if(!shared)return;
    timer=Mathf.Repeat(timer+Time.deltaTime,AirRailMotion.Period);

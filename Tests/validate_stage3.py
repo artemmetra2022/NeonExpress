@@ -23,7 +23,7 @@ PROOF_NAMES = ("00-solar-aurora","00-solar-helios","00-night-courier",
                "00-run-aurora","00-run-helios","01-ready","02-first-barrier",
                "03-pause","03-balanced-pause","04-result","05-dash-block",
                "06-solar-marina","07-solar-greenhouses","08-solar-viaduct",
-               "09-night-station","10-night-plaza","11-night-port")
+               "09-night-station","10-night-plaza","11-night-port","12-polar-magnet","13-canyon-shield","14-polar-boots","15-vector-canyon","16-canyon-shadows-off","17-canyon-shadows-on","17a-canyon-arch","18a-canyon-lava-far","18b-canyon-lava-reveal","18-canyon-lava")
 # Workflow checks the file set in display order. ProofCapture writes chronological
 # rows: each new hero runs immediately after its own menu capture.
 PROOF_CAPTURE_ORDER = ("00-solar-aurora","00-run-aurora","00-solar-helios",
@@ -99,7 +99,7 @@ def hud_geometry():
     snippets(hud,"actual shared rendering / hit targets",["HudLayout.Create(safe,Screen.dpi).RunningButtonAt(finger)",
         "layout=HudLayout.Create(safe,Screen.dpi)", "Rect pauseRect=layout.PauseButton",
         "Rect dash=layout.DashButton","Rect notice=layout.ForkNotice",
-        "layout.NormalHeaderQuality","layout.NormalHeaderHelp","layout.NormalHero(i)",
+        "layout.NormalHeaderQuality","layout.NormalHeaderHelp","layout.NormalHero(1)",
         "layout.NormalMap(0)","layout.NormalMap(1)","layout.NormalStart",
         "layout.CompactHeaderQuality","layout.CompactHeaderHelp","layout.CompactDepotChoice(0)",
         "layout.CompactDepotChoice(1)","layout.CompactDepotChoice(2)",
@@ -194,7 +194,7 @@ def gameplay_integration():
         "route==RouteKind.Risk?-left:left","if(lane==gap)return HazardKind.None",
         "route!=RouteKind.Risk||row<FirstForkRow"])
     snippets(motor,"collision and actual movement integration",["RunnerInputFrame command=input.Sample()",
-        "model.Advance(command,", "session.TryBreakBlock(mark)", "mark.gameObject.SetActive(false)",
+        "model.Advance(command,", "session.TrySurviveHazard(mark)", "mark.gameObject.SetActive(false)",
         "cc.Move(new Vector3(step.X,step.Y,step.Z))","session.Advance(before,model.Distance,start,end",
         "session.EndRun(pendingHit.Kind,model.Distance)", "Rebased?.Invoke(Cycle)",
         "#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR", "ProofCapture.Enabled",
@@ -269,6 +269,21 @@ def verify_manifest(manifest):
             check(entry["phase"]==prior["phase"]=="Paused" and
                   all(entry[field]==prior[field] for field in ("map","hero","distance_m","lane","chapter_0_to_2","score")),
                   "Balanced pause changes rendering, not real run state")
+        frontiers={"12-polar-magnet":("Полярная линия","Аврора",31,35),"13-canyon-shield":("Красный каньон","Гелиос",58,62),"14-polar-boots":("Полярная линия","Курьер 07",15,30),"15-vector-canyon":("Красный каньон","Вектор",15,30),"16-canyon-shadows-off":("Красный каньон","Вектор",15,30),"17-canyon-shadows-on":("Красный каньон","Вектор",15,30)}
+        if name=="17-canyon-shadows-on":
+            prior=entries[PROOF_CAPTURE_ORDER.index("16-canyon-shadows-off")]
+            check(all(entry[field]==prior[field] for field in ("map","hero","phase","distance_m","lane","chapter_0_to_2","score","quality")),"Ultra shadow pair inconsistent scene state")
+        if name=="17a-canyon-arch":
+            check(entry["map"]=="Красный каньон" and entry["hero"]=="Аврора" and entry["phase"]=="Running" and entry["lane"]=="0" and entry["chapter_0_to_2"]=="0" and 62<=float(entry["distance_m"])<=63.0,"actual Canyon natural arch approach")
+        if name=="18a-canyon-lava-far":
+            check(entry["map"]=="Красный каньон" and entry["hero"]=="Аврора" and entry["phase"]=="Running" and entry["lane"]=="1" and entry["chapter_0_to_2"]=="0" and 112<=float(entry["distance_m"])<=113.0,"actual Canyon 29–30m approach, beam-clear outer lane")
+        if name=="18b-canyon-lava-reveal":
+            check(entry["map"]=="Красный каньон" and entry["hero"]=="Аврора" and entry["phase"]=="Running" and entry["lane"]=="0" and entry["chapter_0_to_2"]=="0" and 118<=float(entry["distance_m"])<=119.0,"actual Canyon 23–24m approach after beam reveal")
+        if name=="18-canyon-lava":
+            check(entry["map"]=="Красный каньон" and entry["hero"]=="Аврора" and entry["phase"]=="Running" and entry["lane"]=="0" and entry["chapter_0_to_2"]=="1" and 132<=float(entry["distance_m"])<=133.1,"actual Canyon approach with unmodified hero lane")
+        if name in frontiers:
+            m,h,lo,hi=frontiers[name]
+            check(entry["map"]==m and entry["hero"]==h and entry["phase"]=="Running" and entry["quality"]=="Ultra" and lo<=float(entry["distance_m"])<=hi and entry["chapter_0_to_2"]=="0","frontier evidence "+name)
         if name in zones:
             map_name,hero,target,chapter=zones[name]
             check(entry["map"]==map_name and entry["hero"]==hero and entry["phase"]=="Running",
@@ -293,6 +308,14 @@ def verify_proof_dir(folder):
         width,height=struct.unpack_from(">II",img,16)
         check(width>=320 and height>=568 and height>width,"portrait capture dimensions "+name)
         digests.add(hashlib.sha256(img).digest())
+    # Paired negative is a separately auditable actual frame, never a gameplay
+    # manifest row. It must match screen size but differ from the molten pool image.
+    for off_name,on_name in (("18a-canyon-lava-off.png","18a-canyon-lava-far.png"),("18b-canyon-lava-off.png","18b-canyon-lava-reveal.png")):
+        off=folder/"lava-probes"/off_name
+        check(off.is_file(),"paired native lava negative framebuffer present "+off_name)
+        off_bytes=off.read_bytes();on_bytes=(folder/on_name).read_bytes()
+        check(len(off_bytes)>=8192 and off_bytes[:8]==b"\x89PNG\r\n\x1a\n" and off_bytes[12:16]==b"IHDR","paired lava negative PNG")
+        check(off_bytes[16:24]==on_bytes[16:24] and hashlib.sha256(off_bytes).digest()!=hashlib.sha256(on_bytes).digest(),"paired negative must have identical surface dimensions and genuinely different framebuffer "+off_name)
     # Aurora and Ready are the same selection; other frames should not all be duplicated.
     check(len(digests)>=16,"proof sequence has distinct captures")
     verify_manifest(folder/"capture-manifest.tsv")
@@ -307,8 +330,8 @@ def quality_and_gantry():
         'Shader.PropertyToID("_NXUltra")',"Shader.SetGlobalFloat(Flag,Ultra?1:0)",
         "QualitySettings.antiAliasing=Ultra?4:2",
         "QualitySettings.globalTextureMipmapLimit=Ultra?0:1",
-        "cam.allowMSAA=true","cam.farClipPlane=Ultra?270:145","SceneStyle.Apply(SceneStyle.Solar)"])
-    snippets(read("CourierShadow"),"actual articulated shadow",["bool ultra=VisualProfile.Ultra","if(lastUltra!=ultra)Profile(ultra)","else{Contact(0,left,sun);Contact(1,right,sun);}","Contact(12,left,sun)","Contact(13,right,sun)",
+        "cam.allowMSAA=true","cam.farClipPlane=Ultra?270:145","SceneStyle.Apply(SceneStyle.Theme)"])
+    snippets(read("CourierShadow"),"actual articulated shadow",["bool ultra=UseAnalyticSilhouette(VisualProfile.Ultra,RealtimeShadowRig.Active)","UseAnalyticSilhouette(bool ultra,bool realtime)=>ultra&&!realtime","if(lastUltra!=ultra)Profile(ultra)","else{Contact(0,left,sun);Contact(1,right,sun);}","Contact(12,left,sun)","Contact(13,right,sun)",
         "mesh.MarkDynamic()",'Resources.Load<Material>("CourierShadow")'])
     snippets(selection,"graphics and branch setup",["VisualProfile.Apply()","CourierShadow.Install(pose)",
         "ForkGantry.Install(FindFirstObjectByType<RunnerMotor>())"])
@@ -336,19 +359,19 @@ def main():
     baseline = args.baseline or ROOT.parent / "NeonExpress-Nightglass-Stage2-Android-GPT-6.2-Astra-Ultra.zip"
     inspect_baseline(baseline)
     ps = (ROOT / "ProjectSettings" / "ProjectSettings.asset").read_text()
-    snippets(ps, "version / Android", ["bundleVersion: 0.3.4", "AndroidBundleVersionCode: 8",
+    snippets(ps, "version / Android", ["bundleVersion: 0.4.3", "AndroidBundleVersionCode: 13",
               "AndroidTargetArchitectures: 2", "activeInputHandler: 0",
               "defaultScreenOrientation: 0", "Android: com.neontransit.neonexpress"])
     selection, style, city, camera, hud = [read(n) for n in
         ("PresentationSelection","SceneStyle","CitySection","FollowCamera","TransitHud")]
     snippets(selection,"selection",["Names={","Курьер 07","Аврора","Гелиос",
-             "MapName=>Sun?","Mathf.Clamp(hero","SceneStyle.Apply(sun)",
-             "SolarHeroes.Apply(pose,Hero)","RuntimeInitializeOnLoadMethod",
+             "MapName=>RouteCatalog.Name(Theme)","Mathf.Clamp(hero","SceneStyle.Apply(theme)",
+             "SolarHeroes.Apply(pose,index)","RuntimeInitializeOnLoadMethod",
              "void Start(){Reapply();"])
     snippets(style,"map switching",["HashSet<CitySection>","Shader.SetGlobalFloat(SolarID",
-             "section.SetStyle(sun)","Register(CitySection section)","Unregister(CitySection section)"])
+             "section.SetStyle(theme)","Register(CitySection section)","Unregister(CitySection section)"])
     snippets(city,"actual map mesh",["new SolarDistrict(district,ultra)","new DistrictGeometry(district)",
-             "GetComponent<MeshFilter>().sharedMesh=generated","DistrictMesh.Create",
+             "filter.sharedMesh=mesh","DistrictMesh.Create","UpdateRegionalLod(float runnerZ,float sectionZ)",
              "SceneStyle.Register(this)","SceneStyle.Unregister(this)",
              "Mesh requested=ultra?solarHigh:solarLow","if(!requested)",
              "if(ultra)solarHigh=requested;else solarLow=requested",
@@ -360,9 +383,9 @@ def main():
     snippets(camera,"ready preview",["RunPhase.Ready","Showcase();return;","PresentationSelection.Sun",
              "Time.unscaledTime","if(modelling)"])
     snippets(hud,"ready/run HUD",["gameObject.AddComponent<PresentationSelection>()",
-             "selection.Select(PresentationSelection.Sun,value)",
-             "selection.Select(value==1,PresentationSelection.Hero)",
-             "for(int i=0;i<3;i++)Pick","PresentationSelection.Names[i]",
+             "selection.Select(PresentationSelection.Theme,value)",
+             "selection.ChooseMap(RouteCatalog.FromIndex(next))",
+             "Rect prevHero=layout.NormalHero(0)","chosenHero=layout.NormalHero(1)","nextHero=layout.NormalHero(2)","PresentationSelection.HeroName",
              "Screen.safeArea","GUI.BeginGroup","GUI.Button","session.BeginRun()",
              "session.PauseRun()","session.ResumeRun()","session.RestartRun()","session.ToDepot()",
              "session.TryDash()","session.Energy01","session.Score",
@@ -374,7 +397,7 @@ def main():
     # Check every new script GUID and scene link through the preceding full graph audit.
     for path in SCRIPTS.glob("*.cs"):
         check(path.with_suffix(".cs.meta").is_file(), "new script has GUID meta " + path.name)
-    proof = read("ProofCapture")
+    proof = read("ProofCapture") + "\n" + read("LavaProofCapture")
     snippets(proof,"opt-in Linux proof",["--nx-proof","select.Select(true,1)","select.Select(true,2)",
              "select.Select(false,0)","00-solar-aurora.png","00-solar-helios.png","00-night-courier.png",
              "image.ReadPixels","image.EncodeToPNG","session.RestartRun()",
@@ -386,8 +409,8 @@ def main():
     workflow=(ROOT/".github"/"workflows"/"gameplay-preview.yml").read_text()
     required=re.search(r"for name in ([^;]+); do test -s",workflow)
     check(required is not None and tuple(required.group(1).split())==PROOF_NAMES,
-          "workflow requires exactly all seventeen real-player PNGs")
-    check("timeout 900s xvfb-run" in workflow,"preview timeout covers expanded challenge")
+          "workflow requires all twenty-seven real-player PNGs")
+    check("timeout 1200s xvfb-run" in workflow,"preview timeout covers expanded challenge")
     snippets(workflow,"capture evidence artifact",["test -s proof/capture-manifest.tsv","proof/*.png","proof/capture-manifest.tsv","proof/player.log","Crossed safe fork and real branch obstacle","03-balanced-pause.png"])
     snippets(proof,"real continuous zone tours",["ZoneTour(output,true,1,new float[]{40,152,268}",
              "ZoneTour(output,false,2,new float[]{6,134,263}", "motor.ProofCommand(target<lane?Gesture.Left:Gesture.Right)",
@@ -395,6 +418,12 @@ def main():
              "RouteRibbon.Section(motor.transform.position.z)/4", "chapter_0_to_2",
              "run.Phase!=RunPhase.Running","run.ToDepot()", "capture-manifest.tsv","File.AppendAllText"])
     for name in PROOF_NAMES: check(name+".png" in proof,"proof code captures "+name)
+    snippets(proof,"Canyon actual 30m unobstructed lava evidence",["pool.Z-30","18a-canyon-lava-far.png","VerifyFarLava(image,off,motor,run,pool,ignoredSolid)","FarLavaHudFree","Physics.Raycast","image.GetPixel","off.GetPixel","FarLavaPixelChanged","FarLavaDistribution","renderer.enabled=false","Time.timeScale=0","masked!=0","verifyFrame(image)"])
+    check("[NX lava far]" in workflow and "proof/lava-probes/18a-canyon-lava-off.png" in workflow and "proof/lava-probes/*.png" in workflow,"native 30m lava verification evidence retained")
+    snippets(proof,"Canyon natural arch live section",["17a-canyon-arch.png","Canyon District 02","Camera.main.WorldToViewportPoint"])
+    snippets(proof,"passed-occluder real collision retained",["18b-canyon-lava-reveal.png","pool.Z-24","VerifyPassedBeam(motor,run,originalBeam)","ShadowCastingMode.ShadowsOnly","ShadowCastingMode.On","collider.Raycast(ray","hit.collider==collider"])
+    check("[NX lava reveal]" in workflow and "[NX lava reveal pixels]" in workflow and "proof/lava-probes/18b-canyon-lava-off.png" in workflow,"native 24m reveal proof log and paired negative required")
+    snippets(proof,"24m real molten reveal and selective graphic occlusion",["CaptureLavaPair(output,motor,run,pool,originalBeam)","Physics.RaycastAll","hit.collider==ignoredSolid","FarLavaDistribution","18b-canyon-lava-off.png"])
     check("run.ToDepot()" in proof and "fresh.Phase!=RunPhase.Ready" in proof,
           "licensed run proof tests return to depot as well as retry")
     atmosphere=(ASSETS/"Art"/"DistrictAtmosphere.cginc").read_text()

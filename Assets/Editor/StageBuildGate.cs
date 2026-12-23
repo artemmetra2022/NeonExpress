@@ -8,6 +8,8 @@ namespace NeonExpress.EditorChecks {
     public sealed class StageBuildGate:IProcessSceneWithReport {
         public int callbackOrder => 0;
         public void OnProcessScene(Scene scene,BuildReport report){
+            if(report!=null && report.summary.platform==BuildTarget.Android && !PlayerSettings.Android.optimizedFramePacing)
+                throw new BuildFailedException("Android Optimized Frame Pacing must be enabled for 30/60/120 targets.");
             if(scene.path!="Assets/Scenes/NeonExpress.unity")return;
             int runners=0,sections=0,cameras=0,huds=0,sessions=0;
             foreach(var root in scene.GetRootGameObjects()){

@@ -3,6 +3,7 @@ namespace NeonExpress {
     // Architectural storytelling at the actual running-camera height. Entirely static
     // authored solids: one existing mesh/material; no gameplay objects or CPU updates.
     public sealed partial class DistrictGeometry {
+        public readonly System.Collections.Generic.List<StreetMotion.Mark> motions=new System.Collections.Generic.List<StreetMotion.Mark>();
         static readonly Color32 MarketBronze=C(0x756052), MarketTerracotta=C(0x916457),
             MarketTeal=C(0x38666b), MarketIvory=L(0xffdfae), MarketGlass=C(0x263e42,32),
             MarketCanvas=C(0x4a536b), MarketApron=C(0x586365);
@@ -40,7 +41,7 @@ namespace NeonExpress {
             // Stepped market hall with working-height recessed storefront, separate upper
             // glazing and projecting roof return, contrasting with tall repeated glass towers.
             Box(face+1.57f,roof*.5f-.09f,z,3.10f,roof+.05f,7.36f,shell);
-            Box(face+1.75f,roof+.45f,z,2.50f,.88f,5.50f,MarketBronze);
+            if(style%2==0)Box(face+1.75f,roof+.45f,z,2.50f,.88f,5.50f,MarketBronze);
             Box(face+1.57f,roof+.035f,z,3.35f,.17f,7.60f,Steel);
             for(int j=0;j<3;j++)MarketWindow(face-.08f,roof-.57f,z+(j-1)*1.80f,1.42f,.68f,j+style);
             // Baked contact occlusion grounds the arcade to its existing plaza floor.
@@ -77,22 +78,33 @@ namespace NeonExpress {
             }
             Box(face-.06f,3.12f,z,.14f,.33f,3.16f,MarketBronze);
             Side(1,face-.14f,3.12f,z,2.82f,.105f,MarketIvory);
-            for(int j=0;j<3;j++)Side(1,face-.147f,3.12f,z+(j-1)*.8f,.28f,.22f,MarketIvory);
+            // One distinct emblem on the sign instead of three identical light blocks.
+            Side(1,face-.147f,3.12f,z,.28f,.22f,MarketIvory);
         }
         void NightMarketStreet(){
             // The plaza's right side gives way to a lower covered shopping arcade. The
             // left blades/skyrail and centre landmarks remain untouched and readable.
             CoveredMarket(5.2f,district);CoveredMarket(26.65f,district+2);
-            for(int j=0;j<3;j++){
-                float z=8.8f+j*8.15f;
-                Box(5.93f,-.015f,z,1.0f,.16f,1.50f,MarketBronze);
-                Box(5.93f,.20f,z,.88f,.28f,1.36f,MarketTeal);
-                Box(5.93f,.365f,z,.92f,.05f,1.42f,C(0x6e8171));
-                for(int k=0;k<4;k++)Box(5.93f,.54f+(k%2)*.16f,z+(k-1.5f)*.30f,.35f,.25f,.31f,C(0x436757));
-            }
+            // The same old sidewalk footprint, now with a single low planter/bookcase
+            // and a different two-person waiting vignette on alternating tiles.
+            float z=18.6f;
+            Box(5.93f,.155f,z,.96f,.38f,1.47f,MarketTeal);
+            Box(5.93f,.385f,z,.92f,.075f,1.42f,C(0x536d61));
+            Color32 pavement=C(0x353048),darkPavement=C(0x222033);
+            // Triangular gradient contact shadow remains inside pavement at -0.035m.
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,5.93f,-.033f,z,.70f,.88f,pavement,darkPavement,6);
+            float actorZ=11.2f+(district%2)*2.1f;
+            StreetStoryGeometry.Pose primary=district%2==0?StreetStoryGeometry.Pose.Wave:StreetStoryGeometry.Pose.Read;
+            StreetStoryGeometry.Pose secondary=district%2==0?StreetStoryGeometry.Pose.Talk:StreetStoryGeometry.Pose.Carry;
+            StreetStoryGeometry.Actor(pos,norm,colors,indices,V(7.10f,-.035f,actorZ),24f+(district%2)*40,district,primary,false,false,motions);
+            StreetStoryGeometry.Actor(pos,norm,colors,indices,V(7.68f,-.035f,actorZ+.80f),195f,district+1,secondary,false,false,motions);
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,7.10f,-.032f,actorZ,.38f,.46f,pavement,darkPavement,6);
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,7.68f,-.032f,actorZ+.8f,.42f,.51f,pavement,darkPavement,6);
+
         }
     }
     public sealed partial class SolarDistrict {
+        public readonly System.Collections.Generic.List<StreetMotion.Mark> motions=new System.Collections.Generic.List<StreetMotion.Mark>();
         static readonly Color32 CafeOchre=C(0xb97e50,40),CafeTerracotta=C(0xb36a52,40),CafeTurquoise=C(0x44877c,43),
             CafeCanvas=C(0xefcb87,40),CafeShadow=C(0x57646b,43),CafeWood=C(0xb88358,42),CafeGlass=C(0x577a81,32),
             CafePlaster=C(0xedd8b6,40),CafeWine=C(0x875a50,43),CafeCeramic=C(0xf4deaa,40);
@@ -105,7 +117,7 @@ namespace NeonExpress {
         }
         void CafeFurniture(float x,float y,float z,int style){
             // Baked diffuse contact silhouette immediately below each foot/pedestal.
-            Floor(x+.12f,z-.10f,.68f,1.72f,y+.0052f,C(0x9f9b8e,41));
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,x+.19f,y+.0052f,z-.13f,.64f,1.11f,C(0xd5ccba,41),C(0x938e82,41),detailed?12:8);
             // Bistro pedestal, ceramic plate, cups and two actual bentwood-style chairs.
             Cylinder(V(x,y,z),V(x,y+.76f,z),.075f,.04f,8,Slate);
             CafeTop(x,y+.75f,z,.34f,CafeWood);
@@ -123,7 +135,7 @@ namespace NeonExpress {
         void CafeArcade(float x,float z,int style){
             const float floor=-.54f;
             Color32 shell=style%2==0?CafeOchre:CafePlaster,shutter=style%2==0?CafeTurquoise:CafeTerracotta;
-            Floor(x-.81f,z,1.62f,4.42f,floor+.0052f,C(0xaaa799,41));
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,x-.95f,floor+.0052f,z-.05f,1.28f,2.42f,C(0xd5ccba,41),C(0x8d8980,41),detailed?12:8);
             // Narrow, coastal stucco building on a real sidewalk foundation; striped awning and
             // recessed door/window shapes backed by panes, not a featureless wall block.
             Box(x+1.1f,1.00f,z,2.18f,3.08f,4.42f,shell);
@@ -158,36 +170,21 @@ namespace NeonExpress {
             Inward(x-2.685f,floor+.63f,z,.45f,.61f,CafeShadow);
             for(int k=0;k<4;k++)Inward(x-2.69f,floor+.46f+k*.105f,z,.34f,.026f,CafeCeramic);
         }
-        void CoastVisitor(float x,float y,float z,int outfit,int stance){
-            Floor(x+.105f,z-.075f,.33f,.49f,y+.0052f,C(0xa6a193,41));
-            // Low-poly human proportions and separate articulated limbs, static pedestrian
-            // silhouettes. No entities or animation overhead on mobile.
-            Color32 shirt=outfit%3==0?CafeTurquoise:outfit%3==1?CafeWine:CafeCanvas,
-                trousers=C(outfit%2==0?0x435369:0x77705e,43),skin=C(outfit%2==0?0xd4a477:0xb67956,42),hair=C(0x59443b,42);
-            for(int s=-1;s<=1;s+=2){
-                Vector3 hip=V(x+s*.092f,y+.83f,z),knee=V(x+s*.10f,y+.43f,z+s*.068f*stance),foot=V(x+s*.10f,y+.06f,z+s*.12f*stance);
-                Cylinder(hip,knee,.091f,.069f,6,trousers);Cylinder(knee,foot,.064f,.048f,6,trousers);
-                Box(foot.x,foot.y-.015f,foot.z-.08f,.13f,.095f,.27f,CafeShadow);
-                Vector3 shoulder=V(x+s*.19f,y+1.30f,z),elbow=V(x+s*.25f,y+1.07f,z-s*.04f*stance),wrist=V(x+s*.24f,y+.92f,z-s*.14f*stance);
-                Cylinder(shoulder,elbow,.072f,.053f,6,shirt);Cylinder(elbow,wrist,.051f,.037f,6,skin);
-            }
-            Cylinder(V(x,y+.83f,z),V(x,y+1.34f,z),.14f,.23f,8,shirt);
-            Cylinder(V(x,y+1.30f,z),V(x,y+1.43f,z),.072f,.060f,6,skin);
-            // Compact tapered head, ears, hair cap, and actual face plane.
-            Cylinder(V(x,y+1.40f,z),V(x,y+1.60f,z),.094f,.115f,8,skin);
-            Cylinder(V(x,y+1.60f,z),V(x,y+1.69f,z),.115f,.080f,8,hair);
-            Box(x,y+1.69f,z,.14f,.036f,.14f,hair);
-            Box(x,y+1.51f,z-.10f,.12f,.12f,.025f,skin);
-            Box(x,y+1.53f,z-.116f,.025f,.033f,.021f,skin);
+        void CoastVisitor(float x,float y,float z,int outfit,float yaw,StreetStoryGeometry.Pose pose){
+            StreetStoryGeometry.Actor(pos,norm,colors,indices,V(x,y,z),yaw,outfit,pose,true,detailed,motions);
+            StreetStoryGeometry.Shadow(pos,norm,colors,indices,x+.20f,y+.0052f,z-.17f,.44f,.56f,C(0xd5ccba,41),C(0x9a9588,41),detailed?10:6);
         }
         void MarinaCafeStreet(){
             CafeArcade(8.57f,3.25f,district);
             // Smaller late-block terrace, clear of the large palms and taller marina club.
             CafeFurniture(6.48f,-.54f,28.75f,district+1);
-            CoastVisitor(5.32f,-.54f,7.20f,district,1);
-            CoastVisitor(6.06f,-.54f,10.65f,district+1,-1);
-            CoastVisitor(5.20f,-.54f,26.80f,district+2,1);
-            CoastVisitor(6.10f,-.54f,30.50f,district,-1);
+            // Along the promenade: a greeting between friends and a traveler with
+            // luggage. A seated customer is positioned on the pre-existing bentwood chair.
+            CoastVisitor(5.34f,-.54f,7.2f,district,60,StreetStoryGeometry.Pose.Wave);
+            CoastVisitor(5.95f,-.54f,7.85f,district+1,218,StreetStoryGeometry.Pose.Talk);
+            CoastVisitor(5.20f,-.54f,26.8f,district+2,180,StreetStoryGeometry.Pose.Carry);
+            CoastVisitor(6.48f,-.54f,29.4f,district,0,StreetStoryGeometry.Pose.Seat);
+
         }
     }
 }

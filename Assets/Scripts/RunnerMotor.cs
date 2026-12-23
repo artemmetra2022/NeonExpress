@@ -20,7 +20,8 @@ namespace NeonExpress {
         public float VerticalSpeed=>model.VerticalSpeed;
         public event System.Action<float> Rebased;
         public event System.Action<HazardMarker> BlockBroken;
-        HazardMarker pendingHit,brokenHit;
+        HazardMarker pendingHit;
+        readonly HazardMarker[] neutralized=new HazardMarker[3];int neutralizedCount;
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
         // The real-player CI harness supplies the same one-shot movement gesture as hardware input.
         // Entirely absent from Android/editor; even a Linux player must opt in with --nx-proof.
@@ -35,8 +36,9 @@ namespace NeonExpress {
         void OnControllerColliderHit(ControllerColliderHit hit){
             var session=RunSession.Current;if(session==null||!session.Live)return;
             var mark=hit.collider.GetComponentInParent<HazardMarker>();
-            if(mark==null||mark==brokenHit||pendingHit!=null)return;
-            if(session.TryBreakBlock(mark)){brokenHit=mark;return;}
+            if(mark==null||pendingHit!=null)return;
+            for(int i=0;i<neutralizedCount;i++)if(neutralized[i]==mark)return;
+            if(neutralizedCount<neutralized.Length&&session.TrySurviveHazard(mark)){neutralized[neutralizedCount++]=mark;return;}
             pendingHit=mark;
         }
         readonly Collider[] headroom=new Collider[12];
@@ -54,17 +56,18 @@ namespace NeonExpress {
         }
         void Update(){
             var session=RunSession.Current;if(session==null||!session.Live)return;
-            pendingHit=null;brokenHit=null;RunnerInputFrame command=input.Sample();float dt=Time.deltaTime;if(dt<=0)return;
+            pendingHit=null;neutralizedCount=0;RunnerInputFrame command=input.Sample();float dt=Time.deltaTime;if(dt<=0)return;
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR
             if(queuedProofCommand!=Gesture.None){command.Add(queuedProofCommand);queuedProofCommand=Gesture.None;}
 #endif
 
-            bool previous=model.Sliding;float speed=ForwardSpeed;
-            var step=model.Advance(command,RouteRibbon.ToTrack(transform.position).x,dt,cc.isGrounded,speed,LaneWidth,laneResponse,jumpHeight,gravity,slideSeconds);
+            bool previous=model.Sliding;bool wasGrounded=cc.isGrounded||model.Grounded;float speed=ForwardSpeed;
+            var step=model.Advance(command,RouteRibbon.ToTrack(transform.position).x,dt,cc.isGrounded,speed,LaneWidth,laneResponse,session.GadgetJumpHeight(jumpHeight),gravity,slideSeconds);
+            bool boostedJump=wasGrounded&&command.Jump&&step.Y>0;
             if(previous&&!model.Sliding){
                 HazardMarker obstruction=BlockedWhenStanding();
                 if(obstruction!=null){
-                    if(session.TryBreakBlock(obstruction))DestroyBlock(obstruction);
+                    if(session.TrySurviveHazard(obstruction))DestroyBlock(obstruction);
                     else {session.EndRun(obstruction.Kind,model.Distance);return;}
                 }
             }
@@ -77,9 +80,19 @@ namespace NeonExpress {
             model.Contact((flags&CollisionFlags.Below)!=0,(flags&CollisionFlags.Above)!=0,end.z-start.z);
             LaneVelocity=lateralStep/dt;
             transform.rotation=Quaternion.Euler(0,RouteRibbon.Yaw(end.z),0);
-            if(brokenHit!=null)DestroyBlock(brokenHit);
+            session.ObserveGadgetJump(boostedJump,model.Grounded);
+            for(int i=0;i<neutralizedCount;i++){DestroyBlock(neutralized[i]);neutralized[i]=null;}
             session.Advance(before,model.Distance,start,end,model.Sliding?Sliding:Standing,dt,pendingHit!=null);
             if(pendingHit!=null){session.EndRun(pendingHit.Kind,model.Distance);return;}
+            if(session.Phase==RunPhase.Crashed&&session.HitKind==HazardKind.Lava){
+                // Freeze the player on the same centreline segment at the fatal contact, not
+                // beyond the pool. Reposition disabled (same safe mechanism as origin rebase).
+                float t=model.Distance>before?Mathf.Clamp01((float)((session.EndDistance-before)/(model.Distance-before))):0;
+                model.ClampFatalTravel(session.EndDistance);
+                cc.enabled=false;transform.position=Vector3.LerpUnclamped(start,end,t);cc.enabled=true;
+                transform.rotation=Quaternion.Euler(0,RouteRibbon.Yaw(transform.position.z),0);
+                LaneVelocity=0;Physics.SyncTransforms();return;
+            }
             if(transform.position.z>=Cycle){
                 cc.enabled=false;transform.position-=Vector3.forward*Cycle;cc.enabled=true;
                 Rebased?.Invoke(Cycle);

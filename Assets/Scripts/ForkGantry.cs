@@ -9,7 +9,7 @@ namespace NeonExpress {
         const float ShowDistance=112f;
         RunnerMotor runner;
         Mesh mesh;MeshRenderer boardRenderer;
-        int displayed=-1;float lastLocalZ=float.NaN;
+        int displayed=-1;float lastLocalZ=float.NaN;RouteTheme lastTheme;
         static readonly Color32 Ink=new Color32(16,28,40,0),Inset=new Color32(29,48,59,0),
             Rim=new Color32(81,111,125,32),Ice=new Color32(108,255,226,255),
             Gold=new Color32(255,191,79,255),Paper=new Color32(237,251,249,255);
@@ -30,8 +30,8 @@ namespace NeonExpress {
             mesh=BuildDraft().ToMesh();
             gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             boardRenderer=gameObject.AddComponent<MeshRenderer>();
-            boardRenderer.sharedMaterial=material;boardRenderer.shadowCastingMode=ShadowCastingMode.Off;
-            boardRenderer.receiveShadows=false;boardRenderer.enabled=false;
+            boardRenderer.sharedMaterial=material;boardRenderer.shadowCastingMode=ShadowCastingMode.On;
+            boardRenderer.receiveShadows=true;boardRenderer.enabled=false;
             LateUpdate();
         }
         void LateUpdate(){
@@ -44,7 +44,8 @@ namespace NeonExpress {
             if(boardRenderer.enabled!=show)boardRenderer.enabled=show;
             if(!show)return;
             float localZ=(float)(EncounterPlan.ForkZ(idx)-offset);
-            if(displayed!=idx||Mathf.Abs(lastLocalZ-localZ)>.01f){
+            if(displayed!=idx||lastTheme!=SceneStyle.Theme||Mathf.Abs(lastLocalZ-localZ)>.01f){
+                lastTheme=SceneStyle.Theme;
                 transform.position=RouteRibbon.ToWorld(0,0,localZ);displayed=idx;lastLocalZ=localZ;
             }
         }

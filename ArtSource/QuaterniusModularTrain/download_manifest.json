@@ -1,0 +1,112 @@
+[
+  {
+    "file": "CargoTrain_CoalContainer.glb",
+    "source_page": "https://poly.pizza/m/2gW0zqI9IY",
+    "source_glb": "https://static.poly.pizza/aefd4e37-a846-4b68-a96c-98d3833b21dc.glb",
+    "bytes": 127264,
+    "sha256": "fbb8e8cefd12e4c290b24f5147f4c289dd17def0613b75b0b3d8539ab1a080e4",
+    "included": true,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "CargoTrain_Container.glb",
+    "source_page": "https://poly.pizza/m/AILdezfcv1",
+    "source_glb": "https://static.poly.pizza/c5da3f90-2ae1-45d2-b9cb-a90ceb0e2c1c.glb",
+    "bytes": 223432,
+    "sha256": "e7bfb1a36def8c6d33750747f8e7f2bcd3d0867b57b49730dbf72d1b053c673b",
+    "included": true,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "CargoTrain_Front.glb",
+    "source_page": "https://poly.pizza/m/CdAKX30G6x",
+    "source_glb": "https://static.poly.pizza/1f7946e4-dc66-42b2-b493-c3542bb5ba8a.glb",
+    "bytes": 493888,
+    "sha256": "7a9952c22d34f9705a38cc16233a3526088c888f6e6b79f5f0775cfe4ede6461",
+    "included": true,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "CargoTrain_Wagon.glb",
+    "source_page": "https://poly.pizza/m/aD8HbWy8fD",
+    "source_glb": "https://static.poly.pizza/46e95c92-d73f-4de3-b691-86f39499480c.glb",
+    "bytes": 390464,
+    "sha256": "e9d218eefecc49dbe5ded98653879a6a883ffa45f8a215517b518c200dc6f247",
+    "included": true,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "HighSpeed_Front.glb",
+    "source_page": "https://poly.pizza/m/mJZDSqyzlk",
+    "source_glb": "https://static.poly.pizza/18e950a2-e71a-4479-8865-31de94e5b3d0.glb",
+    "bytes": 172508,
+    "sha256": "23b80e398b9b8cbb282dd18cf6ba2b8270edc418819caefeb188294026dda28a",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "HighSpeed_Wagon.glb",
+    "source_page": "https://poly.pizza/m/ggMOV8muH6",
+    "source_glb": "https://static.poly.pizza/a413c84d-91df-4ad2-8848-2c627814b59f.glb",
+    "bytes": 171284,
+    "sha256": "d0ad7977a5d31b33399e5c41800f06823b661b196026a3a662a03e79804dd4a9",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "Locomotive_Front.glb",
+    "source_page": "https://poly.pizza/m/WY84FHug9s",
+    "source_glb": "https://static.poly.pizza/83605753-0012-4887-a821-b2988c0c45a4.glb",
+    "bytes": 821108,
+    "sha256": "4304988a85b45978bca630298eef8d1098b92fc4fc865d3880d46b9f92177d52",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "Locomotive_PassengerCarriage.glb",
+    "source_page": "https://poly.pizza/m/woQPFlzPHM",
+    "source_glb": "https://static.poly.pizza/e09fd8ac-27e3-453a-bd6d-5fcd416ddb20.glb",
+    "bytes": 176948,
+    "sha256": "4650c81c64e5647d6473099a05ca56d719a9303d10c068eb4e03eb678f21c8c3",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "Locomotive_Wagon.glb",
+    "source_page": "https://poly.pizza/m/JCwr52pnuO",
+    "source_glb": "https://static.poly.pizza/8d7a23a6-f4b6-4828-9b3a-39ed98511a66.glb",
+    "bytes": 371496,
+    "sha256": "21d78205f63d7dbaf95dd9f5f84e9455cc46ea695e590e77e1888d7c8b91caa3",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "RailwayTrack_Curve.glb",
+    "source_page": "https://poly.pizza/m/RO40sYGC65",
+    "source_glb": "https://static.poly.pizza/bca23f31-10c8-4d4d-8640-5d64ccb5c094.glb",
+    "bytes": 125848,
+    "sha256": "954ddb0d70a863755f1be082829d1c590e196039810af9c21ea7d2cb91fcb9f0",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  },
+  {
+    "file": "RailwayTrack_Straight.glb",
+    "source_page": "https://poly.pizza/m/huCpr8nhu0",
+    "source_glb": "https://static.poly.pizza/768d54da-8423-44fe-8ebd-1c6e7f234370.glb",
+    "bytes": 76832,
+    "sha256": "b71ed49b5d1eaa30409bd331975a3109262464041583bbc8a9b6eae3dc795aa9",
+    "included": false,
+    "creator": "Quaternius",
+    "license": "CC0 1.0"
+  }
+]

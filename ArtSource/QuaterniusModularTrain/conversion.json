@@ -1,0 +1,74 @@
+[
+  {
+    "model": "CargoTrain_Front",
+    "sha256": "7a9952c22d34f9705a38cc16233a3526088c888f6e6b79f5f0775cfe4ede6461",
+    "quality": [
+      {
+        "vertices": 16787,
+        "triangles": 9406,
+        "degenerate_or_collapsed_removed": 0,
+        "runtime_bytes": 325036
+      },
+      {
+        "vertices": 10014,
+        "triangles": 4896,
+        "degenerate_or_collapsed_removed": 4510,
+        "runtime_bytes": 189608
+      }
+    ]
+  },
+  {
+    "model": "CargoTrain_Wagon",
+    "sha256": "e9d218eefecc49dbe5ded98653879a6a883ffa45f8a215517b518c200dc6f247",
+    "quality": [
+      {
+        "vertices": 12824,
+        "triangles": 8096,
+        "degenerate_or_collapsed_removed": 0,
+        "runtime_bytes": 253768
+      },
+      {
+        "vertices": 9336,
+        "triangles": 4876,
+        "degenerate_or_collapsed_removed": 3220,
+        "runtime_bytes": 178640
+      }
+    ]
+  },
+  {
+    "model": "CargoTrain_Container",
+    "sha256": "e7bfb1a36def8c6d33750747f8e7f2bcd3d0867b57b49730dbf72d1b053c673b",
+    "quality": [
+      {
+        "vertices": 7310,
+        "triangles": 4472,
+        "degenerate_or_collapsed_removed": 0,
+        "runtime_bytes": 143800
+      },
+      {
+        "vertices": 7178,
+        "triangles": 3440,
+        "degenerate_or_collapsed_removed": 1032,
+        "runtime_bytes": 135496
+      }
+    ]
+  },
+  {
+    "model": "CargoTrain_CoalContainer",
+    "sha256": "fbb8e8cefd12e4c290b24f5147f4c289dd17def0613b75b0b3d8539ab1a080e4",
+    "quality": [
+      {
+        "vertices": 4360,
+        "triangles": 2530,
+        "degenerate_or_collapsed_removed": 0,
+        "runtime_bytes": 84948
+      },
+      {
+        "vertices": 4239,
+        "triangles": 2290,
+        "degenerate_or_collapsed_removed": 240,
+        "runtime_bytes": 81572
+      }
+    ]
+  }
+]

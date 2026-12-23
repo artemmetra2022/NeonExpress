@@ -8,9 +8,14 @@ namespace NeonExpress {
  public static class RouteRibbon {
   public const float Period=384f, Span=32f, GroundWidth=46f;
   static readonly float[] Knots = {0f,1.3f,5.6f,12.6f,16.9f,13.2f,5.9f,-2.5f,-10.6f,-14.5f,-10.8f,-4.4f,0f};
+  // Different continuous routes, not recolours of the same track. Control points stay inside the physics ground.
+  static readonly float[] PolarKnots={0,3.8f,9f,12.4f,11.8f,6.1f,0f,-3.6f,-4f,.9f,4.2f,2.1f};
+  static readonly float[] CanyonKnots={0,-2.8f,-9.6f,-15.8f,-16f,-10.4f,-3.1f,3.7f,9.9f,12.8f,10f,4.1f};
+  static float[] current=Knots;
+  public static void SetTheme(RouteTheme theme){current=theme==RouteTheme.Snow?PolarKnots:theme==RouteTheme.Canyon?CanyonKnots:Knots;}
   public static int Section(float z){int k=(int)Math.Floor(z/Span);return (k%12+12)%12;}
   static int Wrap(int i){return (i%12+12)%12;}
-  static float Knot(int i){return Knots[Wrap(i)];}
+  static float Knot(int i){return current[Wrap(i)];}
   static float Hermite(int i,float t,bool derivative){
    float p=Knot(i),q=Knot(i+1),m=(q-Knot(i-1))*.5f,n=(Knot(i+2)-p)*.5f;
    float a=2*p-2*q+m+n,b=-3*p+3*q-2*m-n;

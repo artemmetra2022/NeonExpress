@@ -5,42 +5,80 @@ namespace NeonExpress {
     [ExecuteAlways,RequireComponent(typeof(MeshFilter),typeof(MeshRenderer))]
     public sealed class CitySection:MonoBehaviour{
         [SerializeField,Range(0,11)] int district;
-        Mesh generated,solarHigh,solarLow,night;
-        bool currentSolar,currentUltra;
-        void OnEnable(){
-            SceneStyle.Register(this);
-            SetStyle(SceneStyle.Solar);
+        Mesh generated,solarHigh,solarLow,night,snowHigh,snowLow,canyonHigh,canyonLow;
+        MeshFilter filter;
+        RouteTheme currentTheme;bool currentUltra,regionNear,regionInitialized;
+        void OnEnable(){filter=GetComponent<MeshFilter>();SceneStyle.Register(this);SetStyle(SceneStyle.Theme);
+            // A recycled/generated geometry section keeps these renderer flags across LODs.
+            if(Application.isPlaying){var r=GetComponent<MeshRenderer>();r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;r.receiveShadows=true;}
         }
-        internal void SetStyle(bool sun){
-            bool ultra=VisualProfile.Ultra;
-            if(generated!=null&&currentSolar==sun&&(!sun||currentUltra==ultra))return;
-            currentSolar=sun;currentUltra=ultra;
-            // Each authored variant uploads at most once in this scene. Menu/pause quality
-            // changes select an existing mesh thereafter, never rebuild in the movement loop.
-            if(sun){
+        internal void SetStyle(bool sun)=>SetStyle(sun?RouteTheme.Coast:RouteTheme.Night);
+        void Show(Mesh mesh){if(generated==mesh)return;generated=mesh;if(filter)filter.sharedMesh=mesh;}
+        Mesh RegionalMesh(RouteTheme theme,bool ultra){
+            bool snow=theme==RouteTheme.Snow;
+            Mesh requested=snow?(ultra?snowHigh:snowLow):(ultra?canyonHigh:canyonLow);
+            if(!requested){
+                var draft=new ExpandedWorld(district,ultra,snow);
+                requested=DistrictMesh.Create((snow?"Winter District ":"Canyon District ")+district.ToString("00")+(ultra?" / Ultra":" / Balanced"),draft.pos,draft.norm,draft.colors,draft.indices,district);
+                if(snow){if(ultra)snowHigh=requested;else snowLow=requested;}
+                else{if(ultra)canyonHigh=requested;else canyonLow=requested;}
+            }
+            return requested;
+        }
+        // A prewarm step creates a single cached mesh but never touches the visible renderer.
+        internal void Prewarm(RouteTheme theme,bool ultra){
+            if(RegionalLodPolicy.IsRegional(theme)){RegionalMesh(theme,ultra);return;}
+            if(theme==RouteTheme.Coast){
                 Mesh requested=ultra?solarHigh:solarLow;
                 if(!requested){
                     var draft=new SolarDistrict(district,ultra);
-                    requested=DistrictMesh.Create("Solar District "+district.ToString("00")+(ultra?" / Ultra":" / Balanced"),draft.pos,draft.norm,draft.colors,draft.indices,district);
+                    requested=DistrictMesh.Create("Solar District "+district.ToString("00")+(ultra?" / Ultra":" / Balanced"),draft.pos,draft.norm,draft.colors,draft.indices,district,draft.motions);
                     if(ultra)solarHigh=requested;else solarLow=requested;
                 }
-                generated=requested;
-            }else{
-                if(!night){
-                    var draft=new DistrictGeometry(district);
-                    night=DistrictMesh.Create("Nightglass District "+district.ToString("00"),draft.pos,draft.norm,draft.colors,draft.indices,district);
-                }
-                generated=night;
+            }else if(!night){
+                var draft=new DistrictGeometry(district);
+                night=DistrictMesh.Create("Nightglass District "+district.ToString("00"),draft.pos,draft.norm,draft.colors,draft.indices,district,draft.motions);
             }
-            GetComponent<MeshFilter>().sharedMesh=generated;
+        }
+        internal bool IsPrepared(RouteTheme theme,bool ultra){
+            if(theme==RouteTheme.Coast)return ultra?solarHigh:solarLow;
+            if(theme==RouteTheme.Night)return night;
+            return theme==RouteTheme.Snow?(ultra?snowHigh:snowLow):(ultra?canyonHigh:canyonLow);
+        }
+        internal void SetStyle(RouteTheme theme){
+            bool ultra=VisualProfile.Ultra;
+            if(generated!=null&&currentTheme==theme&&(theme==RouteTheme.Night||currentUltra==ultra))return;
+            currentTheme=theme;currentUltra=ultra;regionNear=regionInitialized=false;
+            // Exactly one indexed static section draw, shared original theme-aware material.
+            if(theme==RouteTheme.Coast){
+                Prewarm(theme,ultra);Show(ultra?solarHigh:solarLow);
+            }else if(theme==RouteTheme.Night){
+                Prewarm(theme,false);Show(night);
+            }else{
+                // Synchronous path for scene restore/programmatic selection; depot button
+                // has prewarmed both references, so this path here just reads the caches.
+                Mesh low=RegionalMesh(theme,false);
+                if(ultra)RegionalMesh(theme,true);
+                Show(low);
+            }
+        }
+        internal void UpdateRegionalLod(float runnerZ,float sectionZ){
+            if(!RegionalLodPolicy.IsRegional(currentTheme)||!generated)return;
+            bool near=RegionalLodPolicy.High(currentTheme,currentUltra,regionInitialized,regionNear,runnerZ,sectionZ);
+            if(regionInitialized&&near==regionNear)return;
+            regionInitialized=true;regionNear=near;
+            Mesh selected=currentTheme==RouteTheme.Snow?(near?snowHigh:snowLow):(near?canyonHigh:canyonLow);
+            // Only cached references can be selected here: no build fallback in the game loop.
+            if(selected)Show(selected);
         }
         void Release(Mesh mesh){
             if(!mesh)return;if(Application.isPlaying)Destroy(mesh);else DestroyImmediate(mesh);
         }
         void OnDisable(){
-            SceneStyle.Unregister(this);GetComponent<MeshFilter>().sharedMesh=null;
-            Release(solarHigh);Release(solarLow);Release(night);
-            generated=solarHigh=solarLow=night=null;
+            SceneStyle.Unregister(this);if(filter)filter.sharedMesh=null;
+            Release(solarHigh);Release(solarLow);Release(night);Release(snowHigh);Release(snowLow);Release(canyonHigh);Release(canyonLow);
+            generated=solarHigh=solarLow=night=snowHigh=snowLow=canyonHigh=canyonLow=null;
+            filter=null;regionNear=regionInitialized=false;
         }
     }
     // CPU-side authored geometry; can be audited without an editor or renderer.

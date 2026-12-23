@@ -9,12 +9,12 @@ float nxStudioWeave(float3 p,float3 n,float frequency) {
     float3 w=abs(normalize(n));return dot(q,w)/max(.001,w.x+w.y+w.z);
 }
 float nxStudioGauss(float x,float s){return exp(-x*x/(s*s));}
-float3 nxHeroSurface(float3 albedo,float finish,float3 worldPos,float3 normal,float3 cameraPos,
-                     float3 localPos,float3 localNormal,float solar,float ultra) {
+float3 nxHeroSurfaceKey(float3 albedo,float finish,float3 worldPos,float3 normal,float3 cameraPos,
+                     float3 localPos,float3 localNormal,float solar,float ultra,float3 key) {
     const float pi=3.14159265;
     float3 n=normalize(normal),v=normalize(cameraPos-worldPos);
-    // Exact shared SolarStudio sunlight direction over the shore.
-    float3 l=normalize(lerp(float3(-.55,.83,-.31),float3(-.64,.52,.56),solar));
+    // The engine passes the same normalized directional key that owns the shadow map.
+    float3 l=normalize(key);
     float3 h=normalize(l+v);float NoV=max(.015,saturate(dot(n,v)));
     float NoL=saturate(dot(n,l));float NoH=saturate(dot(n,h));float VoH=saturate(dot(v,h));
     float tag=finish*255.;
@@ -87,5 +87,12 @@ float3 nxHeroSurface(float3 albedo,float finish,float3 worldPos,float3 normal,fl
     // Gentle highlight knee prevents clipping on shells without flattening fabric.
     lightSum=lightSum/(1.+max(0.,max(lightSum.r,max(lightSum.g,lightSum.b))-1.0)*.62);
     return saturate(pow(max(lightSum,float3(0.,0.,0.)),float3(1./2.2,1./2.2,1./2.2)));
+}
+// Source compatibility for external 0.4.1 reference tools; the actual Unity
+// pass uses nxHeroSurfaceKey and the four-theme key, not this legacy wrapper.
+float3 nxHeroSurface(float3 albedo,float finish,float3 worldPos,float3 normal,float3 cameraPos,
+                     float3 localPos,float3 localNormal,float solar,float ultra) {
+    return nxHeroSurfaceKey(albedo,finish,worldPos,normal,cameraPos,localPos,localNormal,solar,ultra,
+                            normalize(lerp(float3(-.55,.83,-.31),float3(-.64,.52,.56),solar)));
 }
 #endif

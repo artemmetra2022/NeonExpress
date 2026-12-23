@@ -33,6 +33,8 @@ static class HudLayoutChecks {
    Vector2 p=new Vector2(r.center.x,r.center.y),back=l.LocalPoint(l.ScreenPoint(p));
    Check((p-back).sqrMagnitude<.0001f,"safe-area origin and top/bottom transform");
   }
+  var graphicRows=new List<Rect>{l.FpsLightsButton(false),l.FpsLightsButton(true)};
+  foreach(var r in graphicRows)Hit(r,l,dpi,"diagnostics/shadows hit target");Distinct(graphicRows);
   var menu=new List<Rect>();
   if(l.CompactDepot){
    compact++;menu.Add(l.CompactHeaderQuality);menu.Add(l.CompactHeaderHelp);

@@ -40,6 +40,7 @@ namespace NeonExpress.EditorChecks {
                 switch(s){
                     case 1:
                         if(run.Phase!=RunPhase.Ready){Done(false,"Expected Ready, got "+run.Phase);return;}
+                        if(!run.TrySelectGadget(GadgetKind.None)){Done(false,"Cannot select neutral gear for baseline smoke");return;}
                         run.BeginRun();SessionState.SetInt(Stage,2);break;
                     case 2:
                         if(run.Phase==RunPhase.Paused)run.ResumeRun();

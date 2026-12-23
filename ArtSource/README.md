@@ -19,3 +19,12 @@ No art generator, external image download, Python or third-party library is requ
 
 ## Street print series (0.3.4)
 Four original graphic identities, illustrated via primitive shapes by `make_transit_prints.py`. The shipped 1024 x 512 atlas requires no additional material or new runtime dependency. Optional authoring needs Pillow and DejaVu Sans.
+
+### 0.4.0: воспроизводимый внешний рендер карт
+Дополнительная утилита для разработчика на Linux с EGL/Mesa, Python 3, numpy и Pillow, **не зависимость игры и не скриншот Unity**. Запустите полный `Tests/run_csharp_checks.sh` с переменной UNITY_EDITOR_ROOT и сохраните выведенный временный каталог сборок. Затем при `O=/путь/к/временным/сборкам`, `U=$UNITY_EDITOR_ROOT/Data`:
+```bash
+mkdir -p "$O/world-meshes"
+MONO_PATH="$U/Managed/UnityEngine:$O" "$U/MonoBleedingEdge/bin-linux64/mono" "$O/ExpandedWorldChecks.exe" "$O/world-meshes"
+python3 ArtSource/render_frontiers.py "$O/world-meshes"
+```
+Процедура экспортирует Ultra-геометрию реальных игровых классов после RouteRibbon.Bake и рендерит шесть видов шейдерами FrontiersCore через GLES. Отличия от Unity: своя камера и собственная обёртка GL, только окружение, нет игрового персонажа, препятствий, HUD и постобработки Unity. Для настоящих кадров используйте отдельный ручной workflow screenshots from Unity.

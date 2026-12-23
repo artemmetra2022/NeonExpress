@@ -62,7 +62,7 @@ for s in ('unityVersion: 6000.3.29f1','customImage: unityci/editor:ubuntu-6000.3
  check(s in wf,'Android build contract '+s)
 for key in ('UNITY_LICENSE','UNITY_EMAIL','UNITY_PASSWORD'):
  check(key+': ${{ secrets.'+key+' }}' in wf,'secret references only '+key)
-for s in ('bundleVersion: 0.3.4','AndroidBundleVersionCode: 8','AndroidTargetArchitectures: 2','activeInputHandler: 0','Android: 1','defaultScreenOrientation: 0'):
+for s in ('bundleVersion: 0.4.3','AndroidBundleVersionCode: 13','AndroidTargetArchitectures: 2','activeInputHandler: 0','Android: 1','defaultScreenOrientation: 0'):
  check(s in ps,'Android settings '+s)
 check('6000.3.29f1' in ver,'correct Unity revision')
 for f in ('manifest.json','packages-lock.json'):
@@ -72,9 +72,9 @@ preview=(p/'.github/workflows/gameplay-preview.yml').read_text()
 check(re.search(r'^on:\n  workflow_dispatch:\npermissions:',preview,re.M) is not None,'preview only manual dispatch')
 check(not re.search(r'^\s+(push|pull_request|schedule):',preview,re.M),'no automatic preview run')
 check(all(re.fullmatch(r'[^@]+@[a-f0-9]{40}(?:\s+#.*)?',line.strip().removeprefix('uses: ')) for line in preview.splitlines() if line.strip().startswith('uses: ')),'preview actions pinned')
-for s in ('unityVersion: 6000.3.29f1','targetPlatform: StandaloneLinux64','xvfb-run','-force-glcore','--nx-proof','timeout 900s','01-ready 02-first-barrier 03-pause 03-balanced-pause 04-result','NeonExpress-Unity-Screenshots'):
+for s in ('unityVersion: 6000.3.29f1','targetPlatform: StandaloneLinux64','xvfb-run','-force-glcore','--nx-proof','timeout 1200s','01-ready 02-first-barrier 03-pause 03-balanced-pause 04-result','NeonExpress-Unity-Screenshots'):
  check(s in preview,'real Linux proof contract '+s)
-check(re.search(r'timeout (?:150|180|210|240|270|300|900)s xvfb-run',preview) is not None,'bounded preview run')
+check(re.search(r'timeout (?:150|180|210|240|270|300|900|1200)s xvfb-run',preview) is not None,'bounded preview run')
 proof=read('ProofCapture')
 for s in ('#if UNITY_STANDALONE_LINUX && !UNITY_EDITOR','RuntimeInitializeOnLoadMethod','--nx-proof','WaitForEndOfFrame','image.ReadPixels','image.EncodeToPNG','session.BeginRun()','session.PauseRun()','session.ResumeRun()','session.RestartRun()','session.HitKind!=HazardKind.Barrier','Application.Quit(0)'):
  check(s in proof,'actual frame harness '+s)

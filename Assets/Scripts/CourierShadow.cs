@@ -6,7 +6,7 @@ namespace NeonExpress {
     [DefaultExecutionOrder(65)]
     public sealed class CourierShadow:MonoBehaviour{
         const int Segments=16,Parts=14,Stride=1+2*Segments;
-        RunnerPose rig;Transform[] joints=new Transform[11];Mesh mesh;MeshRenderer rendererRef;
+        RunnerPose rig;RunnerMotor runner;Transform[] joints=new Transform[11];Mesh mesh;MeshRenderer rendererRef;
         readonly Vector3[] highPos=new Vector3[Parts*Stride], lowPos=new Vector3[2*Stride];
         Vector3[] positions;int[] hiIdx,loIdx;bool lastUltra;
         readonly Color32[] highCol=new Color32[Parts*Stride],lowCol=new Color32[2*Stride];
@@ -19,7 +19,7 @@ namespace NeonExpress {
             var controller=obj.AddComponent<CourierShadow>();controller.Init(pose);
         }
         void Init(RunnerPose pose){
-            rig=pose;for(int i=0;i<11;i++)joints[i]=pose.HeroBone(i);
+            rig=pose;runner=pose.GetComponentInParent<RunnerMotor>();for(int i=0;i<11;i++)joints[i]=pose.HeroBone(i);
             var mat=Resources.Load<Material>("CourierShadow");
             if(!mat){enabled=false;return;}
             for(int i=0;i<Segments;i++){float angle=i*Mathf.PI*2/Segments;rays[i]=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle));}
@@ -42,10 +42,15 @@ namespace NeonExpress {
             lastUltra=ultra;positions=ultra?highPos:lowPos;colors=ultra?highCol:lowCol;
             mesh.Clear();mesh.vertices=positions;mesh.colors32=colors;mesh.triangles=ultra?hiIdx:loIdx;
         }
-        static Vector3 Project(Vector3 source,bool solar){
+        // Preserve the cheap contact penumbra in both modes. A realtime skinned silhouette
+        // replaces (never overlaps) the old projected body. Phones without shadow maps
+        // keep the original visual approximation if the Ultra profile is selected.
+        public static bool UseAnalyticSilhouette(bool ultra,bool realtime)=>ultra&&!realtime;
+        static Vector3 Project(Vector3 source,Vector3 lightDir){
             float h=Mathf.Max(0,source.y);
             // Exact shared hero light directions, independent of the current S-curve tangent.
-            return new Vector3(source.x+h*(solar?(.64f/.52f):(.55f/.83f)),0,source.z+h*(solar?(-.56f/.52f):(.31f/.83f)));
+            float factor=h/Mathf.Max(.12f,lightDir.y);
+            return new Vector3(source.x-factor*lightDir.x,0f,source.z-factor*lightDir.z);
         }
         static Vector3 Flatten(Vector3 p)=>new Vector3(p.x,0,p.z);
         static float RoadFade(Vector3 world){
@@ -71,7 +76,7 @@ namespace NeonExpress {
             float height=Mathf.Max(0,Mathf.Min(a.y,b.y));
             float blur=.032f+height*(sun?.045f:.062f);
             float alpha=Mathf.Lerp(sun?.205f:.14f,sun?.115f:.061f,Mathf.Clamp01(height/2.55f));
-            Capsule(part,Project(a,sun),Project(b,sun),radius,blur,alpha,sun);
+            Capsule(part,Project(a,shadowDirection),Project(b,shadowDirection),radius,blur,alpha,sun);
         }
         void Contact(int part,RunnerPose.FootContact f,bool sun){
             // A heel strike casts a compact heel contact; a toe push-off casts only
@@ -82,13 +87,44 @@ namespace NeonExpress {
             Vector3 a=Vector3.Lerp(f.Toe,f.Heel,heelWeight);
             Vector3 b=Vector3.Lerp(f.Heel,f.Toe,toeWeight);
             float fade=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.012f,.28f,f.Clearance));
-            float alpha=(sun?.40f:.33f)*fade*(f.Stance?1f:.68f);
+            float alpha=(RealtimeShadowRig.Active?(sun?.20f:.16f):(sun?.40f:.33f))*fade*(f.Stance?1f:.68f);
             float blur=.016f+Mathf.Min(.12f,f.Clearance*.30f);
             Capsule(part,Flatten(a),Flatten(b),f.Radius*.86f,blur,alpha,sun);
         }
+        readonly Vector3[] ccPoints=new Vector3[16];
+        void VectorShadow(){
+            bool detail=UseAnalyticSilhouette(VisualProfile.Ultra,RealtimeShadowRig.Active),day=PresentationSelection.Sun;
+            if(lastUltra!=detail)Profile(detail);
+            Vector3 lh,lt,rh,rt;
+            if(!runner||!CC0Courier.Foot(runner,true,out lh,out lt)||!CC0Courier.Foot(runner,false,out rh,out rt)){
+                rendererRef.enabled=false;return;
+            }
+            if(detail){
+                // Only effective joints from the active skinned courier; no legacy-pose approximations.
+                for(int i=0;i<ccPoints.Length;i++)if(!CC0Courier.ContactPoint(runner,i,out ccPoints[i])){rendererRef.enabled=false;return;}
+                var j=ccPoints;
+                Vector3 headDirection=j[3]-j[2];
+                if(headDirection.sqrMagnitude<.00001f)headDirection=Vector3.up;
+                else headDirection.Normalize();
+                Projected(0,j[3]+headDirection*.028f,j[3]+headDirection*.156f,.088f,day);
+                Projected(1,j[0],j[1],.165f,day);
+                Projected(2,j[4],j[6],.083f,day);Projected(3,j[5],j[7],.083f,day);
+                Projected(4,j[6],j[8],.057f,day);Projected(5,j[7],j[9],.057f,day);
+                Projected(6,j[10],j[12],.059f,day);Projected(7,j[11],j[13],.059f,day);
+                Projected(8,j[12],j[14],.043f,day);Projected(9,j[13],j[15],.043f,day);
+                Projected(10,lh,lt,.076f,day);Projected(11,rh,rt,.076f,day);
+            }
+            rendererRef.enabled=true;
+            Contact(detail?12:0,new RunnerPose.FootContact{Heel=lh,Toe=lt,Clearance=Mathf.Max(0,Mathf.Min(lh.y,lt.y)),Radius=.073f,Stance=true},day);
+            Contact(detail?13:1,new RunnerPose.FootContact{Heel=rh,Toe=rt,Clearance=Mathf.Max(0,Mathf.Min(rh.y,rt.y)),Radius=.073f,Stance=true},day);
+            mesh.vertices=positions;mesh.colors32=colors;mesh.bounds=new Bounds(transform.InverseTransformPoint(rig.transform.position),new Vector3(15,9,16));
+        }
+        Vector3 shadowDirection;
         void LateUpdate(){
+            shadowDirection=RealtimeShadowPolicy.Direction(SceneStyle.Theme);
             if(!rendererRef||!rig||!joints[10])return;
-            bool ultra=VisualProfile.Ultra,sun=PresentationSelection.Sun,original=rig.IsOriginal;
+            if(PresentationSelection.Hero==3){VectorShadow();return;}
+            bool ultra=UseAnalyticSilhouette(VisualProfile.Ultra,RealtimeShadowRig.Active),sun=PresentationSelection.Sun,original=rig.IsOriginal;
             if(lastUltra!=ultra)Profile(ultra);
             rendererRef.enabled=true;Transform torso=joints[0];
             float headRadius=original?.185f:.098f,torsoRadius=original?.215f:.163f;

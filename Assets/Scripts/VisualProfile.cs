@@ -14,7 +14,9 @@ namespace NeonExpress {
             QualitySettings.globalTextureMipmapLimit=Ultra?0:1;
             var cam=Camera.main;if(!cam)cam=Object.FindFirstObjectByType<Camera>();
             if(cam){cam.allowMSAA=true;cam.farClipPlane=Ultra?270:145;}
-            SceneStyle.Apply(SceneStyle.Solar);
+            // SceneStyle commits the same theme to both procedural shading and the
+            // single realtime key, including the effective Ultra-only shadow preference.
+            SceneStyle.Apply(SceneStyle.Theme);
         }
     }
 

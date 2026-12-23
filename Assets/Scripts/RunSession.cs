@@ -8,6 +8,19 @@ namespace NeonExpress{
         static int sessionBest;
         readonly RunRules rules=new RunRules();
         readonly RunProgress progress=new RunProgress();
+        readonly GadgetState gadget=new GadgetState();
+        readonly LavaRun lava=new LavaRun();
+        public GadgetKind Gadget=>gadget.Kind;
+        public bool GadgetActive=>gadget.Active;
+        public float Gadget01=>gadget.Status01;
+        public int ShieldBlocks=>gadget.ShieldBlocks;
+        public int MagnetCharges=>gadget.MagnetCharges;
+        public bool TrySelectGadget(GadgetKind kind){
+            if(loading||Phase!=RunPhase.Ready||!gadget.Select(kind))return false;
+            return true;
+        }
+        public float GadgetJumpHeight(float baseHeight)=>gadget.JumpHeight(baseHeight);
+        public void ObserveGadgetJump(bool launched,bool grounded)=>gadget.ObserveJump(launched,grounded);
         bool loading;RunnerInput input;
         public RunPhase Phase=>rules.Phase;
         public double EndDistance=>rules.EndDistance;
@@ -37,7 +50,7 @@ namespace NeonExpress{
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics(){Current=null;startNextScene=false;sessionBest=0;Time.timeScale=1;}
         void Awake(){
-            Current=this;Time.timeScale=0;input=GetComponentInChildren<RunnerInput>(true);
+            Current=this;if(!gadget.Select((GadgetKind)PlayerPrefs.GetInt("nx.runner.gadget.v4",0)))gadget.Select(GadgetKind.None);Time.timeScale=0;input=GetComponentInChildren<RunnerInput>(true);
             if(startNextScene){startNextScene=false;BeginRun();}
         }
         void OnDestroy(){if(Current==this){Current=null;Time.timeScale=1;}}
@@ -54,7 +67,7 @@ namespace NeonExpress{
         void OnApplicationFocus(bool focused){if(!focused)PauseRun();}
         void Flush(){if(input)input.Flush();}
         void RecordBest(){sessionBest=System.Math.Max(sessionBest,Score);}
-        public void BeginRun(){if(!loading&&rules.Begin()){Flush();Time.timeScale=1;}}
+        public void BeginRun(){if(!loading&&!PresentationSelection.Preparing&&rules.Begin()){Flush();Time.timeScale=1;}}
         public void PauseRun(){if(!loading&&rules.Pause()){Time.timeScale=0;Flush();}}
         public void ResumeRun(){if(!loading&&rules.Resume()){Flush();Time.timeScale=1;}}
         public bool TryDash(){return Live&&progress.TryDash();}
@@ -62,11 +75,46 @@ namespace NeonExpress{
             if(!Live||marker==null)return false;
             bool broken=progress.TryBreak(marker.Kind,marker.Row,marker.Lane);if(broken)RecordBest();return broken;
         }
+        public bool TrySurviveHazard(HazardMarker marker){
+            if(!Live||marker==null)return false;
+            if(progress.IsBroken(marker.Row,marker.Lane))return true;
+            return TryBreakBlock(marker)||progress.TryShield(marker.Kind,marker.Row,marker.Lane,gadget);
+        }
         public void Advance(double before,double after,Vector3 start,Vector3 finish,float height,float dt,bool struck){
             if(!Live||dt<=0)return;
             Vector3 worldStart=start,worldEnd=finish;
             start=RouteRibbon.ToTrack(start);finish=RouteRibbon.ToTrack(finish);
+            bool fatalLava=false;int cleanLavaJumps=0;
+            if(SceneStyle.Theme==RouteTheme.Canyon && after>before && !struck){
+                int firstLava=LavaPlan.FirstNear(before-LavaPlan.HalfDepth-LavaPlan.FootRadius);
+                int lastLava=LavaPlan.FirstNear(after+LavaPlan.HalfDepth+LavaPlan.FootRadius);
+                for(int index=firstLava;index<=lastLava;index++){
+                    LavaSpec spec;if(!LavaPlan.TryAt(index,out spec))continue;
+                    float radius=LavaPlan.HalfDepth+LavaPlan.FootRadius;
+                    if(before>spec.Z+radius||after<spec.Z-radius)continue;
+                    // Inverse ribbon is curved, so split the actual CC displacement into at most
+                    // 12cm pieces. The inflated foot radius covers residual Hermite chord error.
+                    int slices=Mathf.Max(1,Mathf.CeilToInt((float)(after-before)/LavaPlan.SweepStep));
+                    for(int j=0;j<slices;j++){
+                        float a=(float)j/slices,b=(float)(j+1)/slices;
+                        Vector3 p=RouteRibbon.ToTrack(Vector3.LerpUnclamped(worldStart,worldEnd,a));
+                        Vector3 q=RouteRibbon.ToTrack(Vector3.LerpUnclamped(worldStart,worldEnd,b));
+                        float hitT;bool hit,overlap=LavaPlan.Sweep(p.x,q.x,p.y,q.y,(float)(before+(after-before)*a-spec.Z),(float)(before+(after-before)*b-spec.Z),spec,out hit,out hitT);
+                        if(!lava.Observe(spec,overlap,hit,gadget)){
+                            // Truncate the fatal frame at the FIRST actual foot contact, before
+                            // distance, score, charging, fork, or gameplay timer advancement.
+                            float fraction=Mathf.LerpUnclamped(a,b,hitT);
+                            after=before+(after-before)*fraction;dt*=fraction;
+                            worldEnd=Vector3.LerpUnclamped(worldStart,worldEnd,fraction);
+                            finish=RouteRibbon.ToTrack(worldEnd);fatalLava=true;break;
+                        }
+                    }
+                    if(fatalLava)break;
+                    if(after>spec.Z+radius&&lava.Finish(spec))cleanLavaJumps++;
+                }
+            }
             progress.Advance(before,after,start.x,finish.x,dt);
+            for(int i=0;i<cleanLavaJumps;i++)progress.AwardLavaJump();
             if(after>before){
                 // Charges are tested against the swept actual travelled segment; no trigger can be
                 // skipped at 30m/s, and rebase coordinates never determine score or collected state.
@@ -76,7 +124,9 @@ namespace NeonExpress{
                     RouteKind route=progress.RouteForRow(row);
                     for(int slot=0;slot<EncounterPlan.ChargeSlots;slot++){
                         if(progress.IsChargeCollected(row,slot))continue;
-                        ChargeSpec charge;if(EncounterPlan.TryCharge(row,slot,route,out charge)&&RunProgress.SweepCharge(before,after,start.x,finish.x,start.y,finish.y,height,charge))progress.TryCollect(row,slot);
+                        ChargeSpec charge;if(!EncounterPlan.TryCharge(row,slot,route,out charge)||(fatalLava&&charge.Z>after))continue;
+                        if(RunProgress.SweepCharge(before,after,start.x,finish.x,start.y,finish.y,height,charge))progress.TryCollect(row,slot);
+                        else if(gadget.MagnetSweep(before,after,start.x,finish.x,start.y,finish.y,height,charge,dt)&&progress.TryCollect(row,slot))gadget.RecordMagnetCharge();
                     }
                     double z=EncounterPlan.Z(row);
                     if(before>z+2 || after<z-2)continue;
@@ -107,7 +157,8 @@ namespace NeonExpress{
                     }
                 }
             }
-            RecordBest();
+            gadget.Advance(dt);RecordBest();
+            if(fatalLava)EndRun(HazardKind.Lava,after);
         }
         public void EndRun(HazardKind kind,double distance){if(!loading&&rules.Crash(kind,distance)){RecordBest();Time.timeScale=0;Flush();}}
         public void RestartRun(){ReloadRun(true);}

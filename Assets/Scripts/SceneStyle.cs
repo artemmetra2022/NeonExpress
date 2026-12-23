@@ -1,26 +1,32 @@
 using System.Collections.Generic;
 using UnityEngine;
 namespace NeonExpress{
-    // One route setting controls both the real city geometry and all surface/sky lighting.
-    // Components register on enable so route selection also survives scene restart.
-    public static class SceneStyle{
+    public static class SceneStyle {
         static readonly HashSet<CitySection> sections=new HashSet<CitySection>();
-        static readonly int SolarID=Shader.PropertyToID("_NXSolar");
-        public static bool Solar{get;private set;}
+        static readonly int SolarID=Shader.PropertyToID("_NXSolar"), ThemeID=Shader.PropertyToID("_NXTheme");
+        public static RouteTheme Theme{get;private set;}=RouteTheme.Coast;
+        public static bool Solar=>RouteCatalog.Daylight(Theme);
         internal static void Register(CitySection section){sections.Add(section);}
         internal static void Unregister(CitySection section){sections.Remove(section);}
-        public static void Apply(bool sun){
-            Solar=sun;
-            Shader.SetGlobalFloat(SolarID,sun?1f:0f);
-            foreach(CitySection section in sections)if(section)section.SetStyle(sun);
+        internal static CitySection[] SnapshotSections(){
+            var snapshot=new CitySection[sections.Count];sections.CopyTo(snapshot);return snapshot;
+        }
+        internal static void PrewarmSection(CitySection section,RouteTheme target,bool ultra){
+            if(!section)return;
+            // Baking needs the target ribbon. This one synchronous CPU step never yields,
+            // changes shader globals or publishes a map. Restore before Unity can render/update.
+            RouteRibbon.SetTheme(target);
+            try{section.Prewarm(target,ultra);}finally{RouteRibbon.SetTheme(Theme);}
+        }
+        public static void Apply(RouteTheme theme){
+            Theme=theme;RouteRibbon.SetTheme(theme);
+            Shader.SetGlobalFloat(ThemeID,(float)theme);
+            Shader.SetGlobalFloat(SolarID,Solar?1f:0f);
+            foreach(CitySection section in sections)if(section)section.SetStyle(theme);
+            // Final theme and shader globals are now committed for the matching real key.
+            RealtimeShadowRig.Apply(theme);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset(){
-            // The new route is the default in PresentationSelection. Build it directly
-            // on launch instead of generating twelve night meshes and discarding them.
-            Solar=true;
-            sections.RemoveWhere(s=>!s);
-            Shader.SetGlobalFloat(SolarID,1);
-        }
+        static void Reset(){Theme=RouteCatalog.Load();RouteRibbon.SetTheme(Theme);sections.RemoveWhere(s=>!s);Shader.SetGlobalFloat(SolarID,Solar?1f:0f);Shader.SetGlobalFloat(ThemeID,(float)Theme);}
     }
 }

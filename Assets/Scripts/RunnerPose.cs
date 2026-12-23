@@ -92,6 +92,7 @@ namespace NeonExpress {
             ankle.localRotation=Quaternion.Euler(pitch-thigh-shin,0,0);
         }
         void LateUpdate(){
+            if(PresentationSelection.Hero==3)return; // Only the external rig should evaluate this frame.
             SolarHeroes.SyncProfile(this);if(!setup||!leftAnkle||!rightAnkle)return;
             var session=RunSession.Current;bool idle=session&&session.Phase==RunPhase.Ready;
             float dt=Time.deltaTime,speed=runner.ForwardSpeed;

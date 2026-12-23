@@ -4,7 +4,7 @@ using System.IO;
 using UnityEngine;
 namespace NeonExpress {
     // Opt-in Linux visual QA only. No component is created unless explicitly launched with --nx-proof.
-    public sealed class ProofCapture:MonoBehaviour{
+    public sealed partial class ProofCapture:MonoBehaviour{
         const string Switch="--nx-proof";
         public static readonly bool Enabled=System.Array.Exists(System.Environment.GetCommandLineArgs(),s=>s==Switch);
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -28,6 +28,22 @@ namespace NeonExpress {
             var select=FindFirstObjectByType<PresentationSelection>();
             if(!select){Fail("No selection component");yield break;}
             if(!VisualProfile.Ultra)VisualProfile.Toggle(); // Only this explicit Linux proof process selects Ultra.
+            // Confirm the real engine accepts each selected target; a target is not a measured FPS.
+            int restoreRate=FrameRatePolicy.Target;float oldPhysics=Time.fixedDeltaTime;
+            foreach(int target in new[]{30,60,120}){
+                FrameRatePolicy.Set(target);
+                if(PlayerPrefs.GetInt(FrameRatePolicy.Setting,-1)!=target){Fail("Frame target not saved");yield break;}
+                Application.targetFrameRate=37; // deliberate transient: no-op Restore now fails this proof
+                FrameRatePolicy.Restore();yield return null;
+                if(Application.targetFrameRate!=target || FrameRatePolicy.Target!=target ||
+                   Time.fixedDeltaTime!=oldPhysics || !VisualProfile.Ultra || QualitySettings.antiAliasing!=4){
+                    Fail("Frame target persistence/MSAA/timestep check failed: "+target);yield break;
+                }
+            }
+            FrameRatePolicy.Set(restoreRate);
+            yield return RoutePreparationProof(select,session);if(!routePreparationOK)yield break;
+            Debug.Log("[NX proof] 30/60/120 target requests and preference reload + fixed timestep and Ultra MSAA verified; actual FPS not asserted.");
+            if(!session.TrySelectGadget(GadgetKind.None)){Fail("Cannot reset proof loadout");yield break;} PlayerPrefs.SetInt("nx.runner.gadget.v4",0);PlayerPrefs.Save();
             TransitHud.SetDiagnostics(false); // clean screenshots except explicit diagnostic proof
             select.Select(true,1);yield return null;yield return new WaitForEndOfFrame();
             if(!Save(output,"00-solar-aurora.png"))yield break;
@@ -124,7 +140,53 @@ namespace NeonExpress {
             yield return ZoneTour(output,true,1,new float[]{40,152,268},new string[]{"06-solar-marina.png","07-solar-greenhouses.png","08-solar-viaduct.png"});if(!tourOK)yield break;
             yield return ZoneTour(output,false,2,new float[]{6,134,263},new string[]{"09-night-station.png","10-night-plaza.png","11-night-port.png"});if(!tourOK)yield break;
             Debug.Log("[NX proof] Real route tours: day marina / greenhouses / viaduct and night station / plaza / port all reached in the chosen heroes' actual runs.");
+            yield return FrontierProof(output,RouteTheme.Snow,GadgetKind.Magnet,1,"12-polar-magnet.png");
+            if(!frontierOK)yield break;
+            yield return FrontierProof(output,RouteTheme.Canyon,GadgetKind.Shield,2,"13-canyon-shield.png");
+            if(!frontierOK)yield break;
+            yield return FrontierProof(output,RouteTheme.Snow,GadgetKind.JetShoes,0,"14-polar-boots.png");
+            if(!frontierOK)yield break;
+            yield return FrontierProof(output,RouteTheme.Canyon,GadgetKind.JetShoes,3,"15-vector-canyon.png");
+            if(!frontierOK)yield break;
+            Debug.Log("[NX proof] Skinned CC0 Vector / two real feet / actual jump passed in Player.");
+            Debug.Log("[NX proof] New routes and magnet/one-hit shield/boosted jump verified in actual Player.");
+            try{ProofNativeShadows.Verify(output);}
+            catch(System.Exception error){Fail("Native shadow visibility test failed: "+error);yield break;}
+            Debug.Log("[NX proof] Eight invisible-caster probes confirmed real shadow maps across four routes and two receiver shaders.");
+            yield return LavaProof(output);if(!lavaProofOK)yield break;
             Time.captureDeltaTime=0;Application.Quit(0);
+        }
+        bool routePreparationOK;
+        IEnumerator RoutePreparationProof(PresentationSelection select,RunSession session){
+            routePreparationOK=false;RouteTheme boot=PresentationSelection.Theme;
+            bool hadSaved=PlayerPrefs.HasKey(RouteCatalog.ThemePref);int saved=PlayerPrefs.GetInt(RouteCatalog.ThemePref,(int)boot);
+            RouteTheme target=boot==RouteTheme.Canyon?RouteTheme.Snow:RouteTheme.Canyon;
+            select.Select(RouteTheme.Coast,PresentationSelection.Hero);yield return null;yield return new WaitForEndOfFrame();
+            var sections=SceneStyle.SnapshotSections();var original=new Mesh[sections.Length];
+            for(int i=0;i<sections.Length;i++)original[i]=sections[i].GetComponent<MeshFilter>().sharedMesh;
+            float oldCurve=RouteRibbon.Center(133f);
+            select.ChooseMap(target);
+            if(!PresentationSelection.Preparing||select.PreparationTotal!=sections.Length*2||select.Prepared!=0){Fail("ChooseMap did not stage both regional LODs");yield break;}
+            select.ChooseMap(RouteTheme.Night); // repeat choice is rejected, not a second partial map
+            int frames=0,last=0,previousBuilt=0;
+            while(PresentationSelection.Preparing){
+                session.BeginRun(); // bypass HUD to test the actual central game guard
+                if(session.Phase!=RunPhase.Ready||PresentationSelection.Theme!=RouteTheme.Coast||SceneStyle.Theme!=RouteTheme.Coast||select.PendingMap!=target||Mathf.Abs(RouteRibbon.Center(133f)-oldCurve)>.0001f||PlayerPrefs.GetInt(RouteCatalog.ThemePref,saved)!=saved){Fail("ChooseMap exposed a partial map, changed save, or allowed premature start");yield break;}
+                for(int i=0;i<sections.Length;i++)if(sections[i].GetComponent<MeshFilter>().sharedMesh!=original[i]){Fail("Prewarm replaced a visible section before commit");yield break;}
+                if(select.Prepared<last||select.Prepared>select.PreparationTotal||select.BuiltThisSelection<previousBuilt||select.BuiltThisSelection-previousBuilt>1||++frames>70){Fail("Route preparation is not one step per frame");yield break;}
+                last=select.Prepared;previousBuilt=select.BuiltThisSelection;yield return null;
+            }
+            yield return new WaitForEndOfFrame();
+            if(select.Prepared!=select.PreparationTotal||PresentationSelection.Theme!=target||SceneStyle.Theme!=target||PlayerPrefs.GetInt(RouteCatalog.ThemePref,-1)!=(int)target||session.Phase!=RunPhase.Ready){Fail("Route preparation did not commit and persist atomically");yield break;}
+            for(int i=0;i<sections.Length;i++)if(!sections[i].IsPrepared(target,false)||!sections[i].IsPrepared(target,true)||sections[i].GetComponent<MeshFilter>().sharedMesh==original[i]){Fail("Completed route lacks a cached variant or did not replace every visible mesh");yield break;}
+            select.Select(RouteTheme.Coast,PresentationSelection.Hero);yield return null;
+            select.ChooseMap(target);int cachedFrames=0;
+            while(PresentationSelection.Preparing){if(++cachedFrames>2){Fail("Fully cached route still yielded artificial no-op frames");yield break;}yield return null;}
+            if(select.Prepared!=select.PreparationTotal||PresentationSelection.Theme!=target||session.Phase!=RunPhase.Ready){Fail("Fully cached return did not commit");yield break;}
+            if(hadSaved)PlayerPrefs.SetInt(RouteCatalog.ThemePref,saved);else PlayerPrefs.DeleteKey(RouteCatalog.ThemePref);PlayerPrefs.Save();
+            select.Select(RouteTheme.Coast,PresentationSelection.Hero);yield return null;
+            Debug.Log("[NX proof] Actual depot ChooseMap held all original visible meshes and blocked BeginRun/repeated selection for "+frames+" frames, then switched and persisted all "+select.PreparationTotal+" cached variants together; fully cached return took "+cachedFrames+" frame(s).");
+            routePreparationOK=true;
         }
         // Pure route-choice part of the opt-in proof driver. Used by the numerical QA trace below
         // the licensed real-player gate. -2 means an invalid encounter with no free lane.
@@ -138,6 +200,72 @@ namespace NeonExpress {
                 if(best==99)return -2;
             }
             return target;
+        }
+        bool frontierOK;
+        IEnumerator FrontierProof(string folder,RouteTheme theme,GadgetKind gadget,int hero,string image){
+            frontierOK=false;var run=RunSession.Current;var motor=FindFirstObjectByType<RunnerMotor>();var select=FindFirstObjectByType<PresentationSelection>();
+            if(!run||!motor||!select||run.Phase!=RunPhase.Ready||!run.TrySelectGadget(gadget)){Fail("Frontier loadout not ready");yield break;}
+            select.Select(theme,hero);yield return null;yield return new WaitForEndOfFrame();
+            if(PresentationSelection.Theme!=theme||PresentationSelection.Hero!=hero||SceneStyle.Theme!=theme||run.Gadget!=gadget){Fail("Frontier selection lost");yield break;}
+            if(hero==3){
+                int firstFrame,nextFrame;float firstPhase,nextPhase;
+                if(!CC0Courier.Playback(motor,out firstPhase,out firstFrame)){Fail("External idle not initialized");yield break;}
+                yield return null;yield return null;yield return new WaitForEndOfFrame();
+                if(Time.timeScale!=0 || !CC0Courier.Playback(motor,out nextPhase,out nextFrame) || nextFrame<=firstFrame || nextPhase<=firstPhase){
+                    Fail("Depot idle did not advance on unscaled time");yield break;
+                }
+            }
+            run.BeginRun();bool sent=false;bool captured=false;float peak=0;float limit=Time.realtimeSinceStartup+100;
+            while(run.Live&&Time.realtimeSinceStartup<limit){
+                if(gadget==GadgetKind.Magnet&&!sent){sent=motor.ProofCommand(Gesture.Left);}
+                if(gadget==GadgetKind.JetShoes&&!sent&&motor.Distance>=14){sent=motor.ProofCommand(Gesture.Jump);}
+                peak=Mathf.Max(peak,motor.transform.position.y);
+                bool shot=gadget==GadgetKind.Magnet?run.MagnetCharges>=2&&motor.Distance>=31:
+                          gadget==GadgetKind.Shield?run.ShieldBlocks==1&&motor.Distance>=58:
+                          run.GadgetActive&&motor.transform.position.y>1.82f;
+                if(shot&&!captured){yield return new WaitForEndOfFrame();
+                    if(hero==3){
+                        var skin=motor.GetComponentInChildren<CC0Courier>();
+                        var renderer=skin?skin.GetComponent<SkinnedMeshRenderer>():null;
+                        Vector3 lh,lt,rh,rt;
+                        if(!renderer||!renderer.enabled||renderer.forceRenderingOff||!renderer.sharedMesh||renderer.sharedMesh.vertexCount<1000||
+                           !CC0Courier.Foot(motor,true,out lh,out lt)||!CC0Courier.Foot(motor,false,out rh,out rt)||
+                           (lh-lt).sqrMagnitude<.0001f||(rh-rt).sqrMagnitude<.0001f){
+                            Fail("CC0 hero lacks a live skinned mesh or foot rig");yield break;
+                        }
+                    }
+                    if(!Save(folder,image))yield break;captured=true;
+                    if(hero==3){
+                        float scale=Time.timeScale;bool old=RealtimeShadowRig.Wanted;Time.timeScale=0;
+                        try{
+                            RealtimeShadowRig.SetWanted(false);yield return null;yield return new WaitForEndOfFrame();
+                            if(!Save(folder,"16-canyon-shadows-off.png"))yield break;
+                            RealtimeShadowRig.SetWanted(true);yield return null;yield return new WaitForEndOfFrame();
+                            if(!RealtimeShadowRig.Active){Fail("Ultra realtime shadows unavailable in capture player");yield break;}
+                            if(!Save(folder,"17-canyon-shadows-on.png"))yield break;
+                        }finally{Time.timeScale=scale;RealtimeShadowRig.SetWanted(old);}
+                    }}
+                if(gadget==GadgetKind.Magnet&&motor.Distance>=35 || gadget==GadgetKind.JetShoes&&motor.Distance>=33)break;
+                if(gadget==GadgetKind.Shield&&motor.Distance>EncounterPlan.Z(1)+3){Fail("Shield incorrectly saved a second hit");yield break;}
+                yield return null;
+            }
+            if(!captured || gadget==GadgetKind.Shield&&(run.Phase!=RunPhase.Crashed||run.HitKind!=HazardKind.Beam||run.BlocksBroken!=0) ||
+               gadget==GadgetKind.Magnet&&(run.MagnetCharges<2||run.Dashing||motor.Lane!=-1) ||
+               gadget==GadgetKind.JetShoes&&(peak<2.10f||run.Dashing||motor.Distance<33)){
+                Fail("Frontier physical gadget proof failed: "+gadget+", distance="+motor.Distance+", peak="+peak+", hits="+run.ShieldBlocks+", magnetic="+run.MagnetCharges);yield break;
+            }
+            if(run.Live)run.PauseRun();
+            if(hero==3){
+                yield return new WaitForEndOfFrame();float firstPhase,nextPhase;int firstFrame,nextFrame;
+                if(!CC0Courier.Playback(motor,out firstPhase,out firstFrame)){Fail("External pause rig not present");yield break;}
+                yield return null;yield return null;yield return new WaitForEndOfFrame();
+                if(run.Phase!=RunPhase.Paused||!CC0Courier.Playback(motor,out nextPhase,out nextFrame)||nextFrame!=firstFrame||!Mathf.Approximately(firstPhase,nextPhase)){
+                    Fail("External rig evaluated while run paused");yield break;
+                }
+            }
+            run.ToDepot();yield return null;yield return null;
+            if(!RunSession.Current||RunSession.Current.Phase!=RunPhase.Ready||PresentationSelection.Theme!=theme){Fail("Frontier depot state lost");yield break;}
+            frontierOK=true;
         }
         bool tourOK;
         IEnumerator ZoneTour(string folder,bool sun,int hero,float[] distances,string[] names){
@@ -196,11 +324,12 @@ namespace NeonExpress {
             if(!fresh||fresh==run||fresh.Phase!=RunPhase.Ready||fresh.BestScore<record||fresh.Score!=0||fresh.Energy01!=0||PresentationSelection.Sun!=sun||PresentationSelection.Hero!=hero){Fail("Hero depot return invalid "+name);yield break;}
             miniRunOK=true;
         }
-        bool Save(string folder,string name){
+        bool Save(string folder,string name,System.Func<Texture2D,bool> verifyFrame=null){
             Texture2D image=null;
             try {
                 image=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
                 image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0,false);image.Apply(false,false);
+                if(verifyFrame!=null&&!verifyFrame(image)){Fail("Framebuffer verification failed for "+name);return false;}
                 var bytes=image.EncodeToPNG();if(bytes==null||bytes.Length<8192){Fail("Capture empty");return false;}
                 File.WriteAllBytes(Path.Combine(folder,name),bytes);
                 var run=RunSession.Current;var motor=FindFirstObjectByType<RunnerMotor>();

@@ -50,6 +50,11 @@ namespace NeonExpress {
             if(kind!=HazardKind.Block||!Dashing||brokeInDash||row<0||lane< -1||lane>1||IsBroken(row,lane))return false;
             brokeInDash=true;brokenRow[lane+1]=row;BlocksBroken=CapCount(BlocksBroken);AddScore(150);return true;
         }
+        // Shield neutralization has no dash break score, block count or precision award.
+        public bool TryShield(HazardKind kind,int row,int lane,GadgetState gadget){
+            if(kind==HazardKind.None||row<0||lane< -1||lane>1||IsBroken(row,lane)||gadget==null||!gadget.TryAbsorb())return false;
+            brokenRow[lane+1]=row;nearCandidate[lane+1]=false;return true;
+        }
         public float Speed(float baseSpeed){
             float baseline=Math.Max(3,Math.Min(30,baseSpeed));
             // Tutorial starts at configured speed; progressive acceleration stops below the 30 m/s limit.
@@ -79,6 +84,10 @@ namespace NeonExpress {
             int i=lane+1;if(nearRow[i]!=row||!nearCandidate[i]||lastNear[i]>=row)return false;
             lastNear[i]=row;nearCandidate[i]=false;
             NearMissCount=CapCount(NearMissCount);Combo=Math.Min(ComboCap,Combo+1);comboLeft=ComboWindow;AddScore(60*Combo);return true;
+        }
+        // LavaRun guarantees this is called only once per clean crossed pool, never for a bypass or shield.
+        public void AwardLavaJump(){
+            NearMissCount=CapCount(NearMissCount);Combo=Math.Min(ComboCap,Combo+1);comboLeft=ComboWindow;AddScore(60*Combo);
         }
         public void Advance(double before,double after,float beforeX,float afterX,float dt){
             if(dt<=0)return;

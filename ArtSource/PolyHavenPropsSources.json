@@ -1,0 +1,145 @@
+{
+  "street_lamp_01": {
+    "authors": {
+      "Josh Dean": "All"
+    },
+    "source": "https://polyhaven.com/a/street_lamp_01",
+    "license": "https://polyhaven.com/license",
+    "files": [
+      {
+        "input": "street_lamp_01.gltf",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/street_lamp_01/street_lamp_01_1k.gltf",
+        "sha256": "5d0358ede168b5e04547780b99d8e6d651cbe644e468e67cb505019047cbd5c8",
+        "size": 6419
+      },
+      {
+        "input": "textures/street_lamp_01_diff_1k.jpg",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/street_lamp_01/street_lamp_01_diff_1k.jpg",
+        "sha256": "3e9d3471b33eb1f8075ed741c2b1932103598626d057ca12ef38005ea5fcb165",
+        "size": 307889
+      },
+      {
+        "input": "street_lamp_01.bin",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/street_lamp_01/street_lamp_01.bin",
+        "sha256": "c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401",
+        "size": 748908
+      }
+    ],
+    "bounds_min": [
+      -0.35390034317970276,
+      -2.4615586880827323e-05,
+      -0.19193099439144135
+    ],
+    "bounds_max": [
+      0.35601192712783813,
+      3.8698530197143555,
+      0.19193099439144135
+    ],
+    "actual_geometry": [
+      {
+        "variant": "LampUltra",
+        "triangles": 2502,
+        "vertex_records": 7506,
+        "packed_sha256": "fc6ae57d4886c73f6c2594abb6140f4bdcaa4cf37e280fa9594037e1d039aeda",
+        "packed_color_min": [
+          47.18,
+          54.62,
+          62.4
+        ],
+        "packed_color_max": [
+          255.0,
+          255.0,
+          255.0
+        ]
+      },
+      {
+        "variant": "LampBalanced",
+        "triangles": 652,
+        "vertex_records": 1956,
+        "packed_sha256": "d22b3ea96f978fe4767eaa4dd0c778aab70d4bbe4fcca042fd559f16443b4a31",
+        "packed_color_min": [
+          59.510000000000005,
+          57.46,
+          67.05
+        ],
+        "packed_color_max": [
+          255.0,
+          255.0,
+          255.0
+        ]
+      }
+    ]
+  },
+  "rock_face_02": {
+    "authors": {
+      "Dario Barresi": "All",
+      "Rico Cilliers": "processing"
+    },
+    "source": "https://polyhaven.com/a/rock_face_02",
+    "license": "https://polyhaven.com/license",
+    "files": [
+      {
+        "input": "rock_face_02.gltf",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_02/rock_face_02_1k.gltf",
+        "sha256": "ebeab82d463c89eb5f894b85807da111280a73b552d694257118f3f2d47bf760",
+        "size": 2794
+      },
+      {
+        "input": "rock_face_02.bin",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_02/rock_face_02.bin",
+        "sha256": "cfa3dea8f0f91525b5dfe93d889acacf961d20f7174aae100eae2c6e101edf31",
+        "size": 702068
+      },
+      {
+        "input": "textures/rock_face_02_diff_1k.jpg",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_diff_1k.jpg",
+        "sha256": "d777f2c9b598773c2143751c34913cf5eef0ae392af31fb73c28b98afab6fb7b",
+        "size": 920193
+      }
+    ],
+    "bounds_min": [
+      -2.262532949447632,
+      -0.14769169688224792,
+      -1.200743317604065
+    ],
+    "bounds_max": [
+      0.4508923590183258,
+      2.3365354537963867,
+      0.9384129047393799
+    ],
+    "actual_geometry": [
+      {
+        "variant": "RockUltra",
+        "triangles": 3199,
+        "vertex_records": 9597,
+        "packed_sha256": "05aa498e9f2bf56c26301446941463a3ede1ed1285637b5e5c8f870c89768009",
+        "packed_color_min": [
+          82.08,
+          32.28,
+          6.0
+        ],
+        "packed_color_max": [
+          250.16,
+          195.08,
+          152.08
+        ]
+      },
+      {
+        "variant": "RockBalanced",
+        "triangles": 899,
+        "vertex_records": 2697,
+        "packed_sha256": "538192cd3ea00e031a000157907ee2edaf3c668f6caea968cef61db1b2cb18aa",
+        "packed_color_min": [
+          69.76,
+          27.88,
+          6.0
+        ],
+        "packed_color_max": [
+          245.76,
+          198.6,
+          160.0
+        ]
+      }
+    ]
+  }
+}

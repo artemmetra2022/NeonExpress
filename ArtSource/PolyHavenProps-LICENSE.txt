@@ -1,0 +1,31 @@
+Poly Haven asset acknowledgements — Neon Express 0.4.1
+Original asset license: Creative Commons CC0 1.0 Universal
+Legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+Asset supplier confirms CC0 for all its assets: https://polyhaven.com/license
+
+Rock Face 02 — Dario Barresi; processing Rico Cilliers
+https://polyhaven.com/a/rock_face_02
+
+Street Lamp 01 — Josh Dean
+https://polyhaven.com/a/street_lamp_01
+
+The actual inputs are the official GLTF package geometry and 1K diffuse
+texture listed, with hashes and exact download URLs, in
+PolyHavenPropsSources.json. The game distributes only our mobile-adapted
+derivatives of their geometry and derived vertex colours. We have
+decimated/quantized the meshes and baked diffuse colours, changed
+colour balance for the fictional route, and adapted the transparent
+lamp glass to an opaque warm emissive approximation. Changes by the
+Neon Express project. No claim of ownership of the original assets or
+of endorsement by the asset authors. Author credit is voluntary under
+CC0 and provided here. No imported scripts or dependencies.
+
+Original triangle counts (from GLTF indices): Street Lamp 01 30,610
+(30,050 ironwork, 336 glass, 224 bulb); Rock Face 02 29,566.
+Runtime packed LOD counts: Lamp Ultra 2,502; Lamp Balanced 652;
+Rock Ultra 3,199; Rock Balanced 899. Each lamp on the station/canal
+routes replaces a simple lamp; each canyon section substitutes one
+left mesa with the rock. Both are part of the one pre-batched section
+mesh, without physics colliders, textures loaded during play or
+additional rendering GameObjects. The two CC0 adaptation scripts are
+optional build tools; runtime C# embeds the exact generated data.
